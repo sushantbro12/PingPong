@@ -80,9 +80,9 @@ vertical_alignment = 1
 
 [node name="CenterBox" type="Panel" parent="HUD/TopBar"]
 layout_mode = 0
-offset_left = 470.0
+offset_left = 455.0
 offset_top = 10.0
-offset_right = 810.0
+offset_right = 820.0
 offset_bottom = 68.0
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
@@ -90,7 +90,7 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 layout_mode = 0
 offset_left = 10.0
 offset_top = 6.0
-offset_right = 330.0
+offset_right = 355.0
 offset_bottom = 30.0
 theme_override_colors/font_color = Color(0.99, 0.82, 0.28, 1)
 theme_override_font_sizes/font_size = 14
@@ -101,7 +101,7 @@ horizontal_alignment = 1
 layout_mode = 0
 offset_left = 10.0
 offset_top = 28.0
-offset_right = 330.0
+offset_right = 355.0
 offset_bottom = 54.0
 theme_override_colors/font_color = Color(0.85, 0.92, 1, 1)
 theme_override_font_sizes/font_size = 18
@@ -285,10 +285,10 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -210.0
-offset_top = -175.0
-offset_right = 210.0
-offset_bottom = 175.0
+offset_left = -230.0
+offset_top = -195.0
+offset_right = 230.0
+offset_bottom = 195.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
@@ -338,5 +338,5 @@ text = "MAIN MENU"
 [connection signal="pressed" from="HUD/PauseOverlay/Panel/VBox/ResumeBtn" to="." method="_on_resume_button_pressed"]
 [connection signal="pressed" from="HUD/PauseOverlay/Panel/VBox/RestartBtn" to="." method="_on_restart_button_pressed"]
 [connection signal="pressed" from="HUD/PauseOverlay/Panel/VBox/MenuBtn" to="." method="_on_menu_button_pressed"]
-[connection signal="pressed" from="HUD/MatchOverOverlay/Panel/VBox/PlayAgainBtn" to="." method="_on_restart_button_pressed"]
+[connection signal="pressed" from="HUD/MatchOverOverlay/Panel/VBox/PlayAgainBtn" to="." method="_on_play_again_button_pressed"]
 [connection signal="pressed" from="HUD/MatchOverOverlay/Panel/VBox/MenuBtn" to="." method="_on_menu_button_pressed"]

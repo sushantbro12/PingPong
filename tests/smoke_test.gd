@@ -142,5 +142,70 @@ func _run_tests() -> void:
 		_fail("Curve serve failed legal 2-bounce validation: %s" % str(srv_bounces))
 		return
 
-	print("ALL SMOKE & PHYSICS TESTS PASSED (rally=%d, curve_dev=%.2fm)" % [max_r, max_curve_dev])
+	# 4. Verify all 10 Arcade Tour stages, sceneries, boosts, and stage progression
+	if ArcadeLevels.LEVELS.size() != 10:
+		_fail("Expected 10 Arcade Tour levels, got %d" % ArcadeLevels.LEVELS.size())
+		return
+	var seen_sceneries := {}
+	var prev_speed := 0.0
+	for lvl in range(1, 11):
+		var st := ArcadeLevels.get_level(lvl)
+		var sc_id := str(st["scenery"]["id"])
+		if seen_sceneries.has(sc_id):
+			_fail("Duplicate scenery '%s' at level %d" % [sc_id, lvl])
+			return
+		seen_sceneries[sc_id] = true
+		var spd := float(st["ai"]["max_speed"])
+		if spd <= prev_speed:
+			_fail("AI speed did not scale up at level %d (%.2f <= %.2f)" % [lvl, spd, prev_speed])
+			return
+		prev_speed = spd
+
+	var gs := root.get_node("GameState")
+	var prev_mode: int = gs.game_mode
+	var prev_lvl: int = gs.arcade_level
+	var prev_unlocked: int = gs.arcade_unlocked_level
+	var prev_wins: int = gs.total_wins
+
+	gs.game_mode = gs.GameMode.ARCADE_TOUR
+	var tour_menu := menu_scene.instantiate()
+	root.add_child(tour_menu)
+	await process_frame
+	tour_menu.queue_free()
+	await process_frame
+
+	for lvl in range(1, 11):
+		gs.arcade_level = lvl
+		var tour_arena := arena_scene.instantiate()
+		root.add_child(tour_arena)
+		await process_frame
+		tour_arena._perform_player_serve()
+		tour_arena._physics_process(1.0 / 60.0)
+		tour_arena._physics_process(1.0 / 60.0)
+		tour_arena.renderer.notification(CanvasItem.NOTIFICATION_DRAW)
+		if tour_arena.ai_name_lbl.text != str(ArcadeLevels.get_level(lvl)["name"]):
+			_fail("Arcade Tour level %d did not update AI name" % lvl)
+			return
+		if lvl == 1:
+			tour_arena.player_score = 4
+			tour_arena.ai_score = 1
+			tour_arena.phase = tour_arena.Phase.PLAYING
+			tour_arena._award_point("player", "POINT!")
+			if tour_arena.phase != tour_arena.Phase.MATCH_OVER or gs.arcade_unlocked_level < 2:
+				_fail("Winning Arcade Tour stage 1 did not finish match & unlock stage 2")
+				return
+			tour_arena._on_play_again_button_pressed()
+			if gs.arcade_level != 2:
+				_fail("Play Again after clearing stage 1 did not advance to stage 2")
+				return
+		tour_arena.queue_free()
+		await process_frame
+
+	gs.game_mode = prev_mode
+	gs.arcade_level = prev_lvl
+	gs.arcade_unlocked_level = prev_unlocked
+	gs.total_wins = prev_wins
+	gs.save_stats()
+
+	print("ALL SMOKE & PHYSICS TESTS PASSED (rally=%d, curve_dev=%.2fm, arcade_levels=10)" % [max_r, max_curve_dev])
 	quit(0)

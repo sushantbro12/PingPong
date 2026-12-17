@@ -20,7 +20,6 @@ config/icon="res://icon.svg"
 
 GameState="*res://scripts/GameState.gd"
 AudioManager="*res://scripts/AudioManager.gd"
-NetworkManager="*res://scripts/net/NetworkManager.gd"
 
 [display]
 

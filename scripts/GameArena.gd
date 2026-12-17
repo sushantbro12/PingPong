@@ -3,8 +3,6 @@ extends Node2D
 enum Phase { WAIT_SERVE, PLAYING, POINT_OVER, MATCH_OVER }
 
 @onready var renderer: ArenaRenderer = $ArenaRenderer
-@onready var player_name_lbl: Label = $HUD/TopBar/PlayerBox/NameLabel
-@onready var ai_name_lbl: Label = $HUD/TopBar/AIBox/NameLabel
 @onready var player_score_lbl: Label = $HUD/TopBar/PlayerBox/ScoreLabel
 @onready var ai_score_lbl: Label = $HUD/TopBar/AIBox/ScoreLabel
 @onready var player_serve_dot: ColorRect = $HUD/TopBar/PlayerBox/ServeDot
@@ -13,15 +11,10 @@ enum Phase { WAIT_SERVE, PLAYING, POINT_OVER, MATCH_OVER }
 @onready var rally_lbl: Label = $HUD/TopBar/CenterBox/RallyLabel
 @onready var prompt_lbl: Label = $HUD/PromptLabel
 @onready var status_banner: Label = $HUD/StatusBanner
-@onready var net_notice_lbl: Label = $HUD/NetNoticeLabel
 @onready var pause_overlay: Control = $HUD/PauseOverlay
-@onready var pause_title_lbl: Label = $HUD/PauseOverlay/Panel/VBox/Title
-@onready var pause_restart_btn: Button = $HUD/PauseOverlay/Panel/VBox/RestartBtn
-@onready var pause_menu_btn: Button = $HUD/PauseOverlay/Panel/VBox/MenuBtn
 @onready var match_over_overlay: Control = $HUD/MatchOverOverlay
 @onready var match_title_lbl: Label = $HUD/MatchOverOverlay/Panel/VBox/TitleLabel
 @onready var match_stats_lbl: Label = $HUD/MatchOverOverlay/Panel/VBox/StatsLabel
-@onready var play_again_btn: Button = $HUD/MatchOverOverlay/Panel/VBox/PlayAgainBtn
 @onready var sound_btn: Button = $HUD/TopBar/SoundButton
 
 var ball: BallPhysics
@@ -45,27 +38,18 @@ var net_faulted: bool = false
 # Player paddle tracking
 var prev_paddle_xy: Vector2 = Vector2.ZERO
 var paddle_vel_smooth: Vector2 = Vector2.ZERO
+var _has_prev_paddle: bool = false
+var swing_timer: float = 0.0
+var chop_timer: float = 0.0
 
 # AI state
 var ai_target_xy: Vector2 = Vector2(0.0, 0.28)
+var ai_target_z: float = 2.84
 var ai_reaction_timer: float = 0.0
 var ai_error_offset: Vector2 = Vector2.ZERO
 var ai_prev_xy: Vector2 = Vector2(0.0, 0.28)
-
-# Online state
-var _shot_seq: int = 0
-var _miss_sent_for_seq: int = -1
-var _remote_shot_seq: int = 0
-var _awaiting_remote_shot: bool = false
-var _remote_paddle_target: Vector3 = Vector3(0.0, 0.28, 2.84)
-var _remote_paddle_vel_target: Vector2 = Vector2.ZERO
-var _opponent_left_room: bool = false
-var _rematch_voted: bool = false
-var _online_signals_connected: bool = false
-var _net_notice_timer: float = 0.0
-
-func _is_online() -> bool:
-	return GameState.game_mode == GameState.GameMode.ONLINE_1V1
+var ai_vel: Vector2 = Vector2.ZERO
+var ai_bounce_seen: bool = false
 
 func _ready() -> void:
 	ball = BallPhysics.new()
@@ -77,65 +61,8 @@ func _ready() -> void:
 	pause_overlay.visible = false
 	match_over_overlay.visible = false
 	status_banner.visible = false
-	net_notice_lbl.visible = false
 	_update_sound_button()
-
-	if _is_online():
-		_connect_online_signals()
-
 	_start_new_match()
-
-func _exit_tree() -> void:
-	_disconnect_online_signals()
-
-func _connect_online_signals() -> void:
-	if _online_signals_connected:
-		return
-	_online_signals_connected = true
-	NetworkManager.opponent_pose_received.connect(_on_online_opp_pose)
-	NetworkManager.shot_received.connect(_on_online_shot_received)
-	NetworkManager.point_over_received.connect(_on_online_point_over)
-	NetworkManager.match_over_received.connect(_on_online_match_over)
-	NetworkManager.opponent_disconnected.connect(_on_online_opp_disconnected)
-	NetworkManager.opponent_reconnected.connect(_on_online_opp_reconnected)
-	NetworkManager.opponent_left.connect(_on_online_opp_left)
-	NetworkManager.rematch_status_received.connect(_on_online_rematch_status)
-	NetworkManager.rematch_started.connect(_on_online_rematch_started)
-	NetworkManager.ping_updated.connect(_on_online_ping_updated)
-	NetworkManager.match_started.connect(_on_online_match_reconnected)
-	NetworkManager.error_received.connect(_on_online_error)
-	NetworkManager.connection_closed.connect(_on_online_connection_closed)
-
-func _disconnect_online_signals() -> void:
-	if not _online_signals_connected:
-		return
-	_online_signals_connected = false
-	if NetworkManager.opponent_pose_received.is_connected(_on_online_opp_pose):
-		NetworkManager.opponent_pose_received.disconnect(_on_online_opp_pose)
-	if NetworkManager.shot_received.is_connected(_on_online_shot_received):
-		NetworkManager.shot_received.disconnect(_on_online_shot_received)
-	if NetworkManager.point_over_received.is_connected(_on_online_point_over):
-		NetworkManager.point_over_received.disconnect(_on_online_point_over)
-	if NetworkManager.match_over_received.is_connected(_on_online_match_over):
-		NetworkManager.match_over_received.disconnect(_on_online_match_over)
-	if NetworkManager.opponent_disconnected.is_connected(_on_online_opp_disconnected):
-		NetworkManager.opponent_disconnected.disconnect(_on_online_opp_disconnected)
-	if NetworkManager.opponent_reconnected.is_connected(_on_online_opp_reconnected):
-		NetworkManager.opponent_reconnected.disconnect(_on_online_opp_reconnected)
-	if NetworkManager.opponent_left.is_connected(_on_online_opp_left):
-		NetworkManager.opponent_left.disconnect(_on_online_opp_left)
-	if NetworkManager.rematch_status_received.is_connected(_on_online_rematch_status):
-		NetworkManager.rematch_status_received.disconnect(_on_online_rematch_status)
-	if NetworkManager.rematch_started.is_connected(_on_online_rematch_started):
-		NetworkManager.rematch_started.disconnect(_on_online_rematch_started)
-	if NetworkManager.ping_updated.is_connected(_on_online_ping_updated):
-		NetworkManager.ping_updated.disconnect(_on_online_ping_updated)
-	if NetworkManager.match_started.is_connected(_on_online_match_reconnected):
-		NetworkManager.match_started.disconnect(_on_online_match_reconnected)
-	if NetworkManager.error_received.is_connected(_on_online_error):
-		NetworkManager.error_received.disconnect(_on_online_error)
-	if NetworkManager.connection_closed.is_connected(_on_online_connection_closed):
-		NetworkManager.connection_closed.disconnect(_on_online_connection_closed)
 
 func _start_new_match() -> void:
 	player_score = 0
@@ -148,58 +75,18 @@ func _start_new_match() -> void:
 	total_points_played = 0
 	server = "player"
 	paused = false
-	_shot_seq = 0
-	_miss_sent_for_seq = -1
-	_remote_shot_seq = 0
-	_awaiting_remote_shot = false
-	_opponent_left_room = false
-	_rematch_voted = false
-	_remote_paddle_target = Vector3(0.0, 0.28, 2.84)
-	_remote_paddle_vel_target = Vector2.ZERO
 
 	pause_overlay.visible = false
 	match_over_overlay.visible = false
 	status_banner.visible = false
-	net_notice_lbl.visible = false
 
-	if _is_online():
-		var my_seat := NetworkManager.local_seat
-		player_score = NetworkManager.initial_scores[my_seat]
-		ai_score = NetworkManager.initial_scores[1 - my_seat]
-		server = "player" if NetworkManager.initial_server_seat == my_seat else "ai"
-		player_name_lbl.text = GameState.nickname
-		ai_name_lbl.text = NetworkManager.opponent_name
-		renderer.opponent_paddle_theme = GameState.get_paddle_theme_by_idx(NetworkManager.opponent_paddle_idx)
-		renderer.arcade_target_active = false
-		mode_badge_lbl.text = "ONLINE 1V1  •  %dms" % NetworkManager.ping_ms
-		pause_title_lbl.text = "MATCH MENU"
-		pause_restart_btn.visible = false
-		pause_menu_btn.text = "FORFEIT & LEAVE"
-		play_again_btn.text = "REMATCH"
-		play_again_btn.disabled = false
-	elif GameState.game_mode == GameState.GameMode.ARCADE_RALLY:
-		player_name_lbl.text = "YOU"
-		ai_name_lbl.text = "OPPONENT"
-		renderer.opponent_paddle_theme = {}
+	if GameState.game_mode == GameState.GameMode.ARCADE_RALLY:
 		mode_badge_lbl.text = "ARCADE RALLY  •  LIVES: 3"
 		renderer.arcade_target_active = true
-		pause_title_lbl.text = "PAUSED"
-		pause_restart_btn.visible = true
-		pause_menu_btn.text = "MAIN MENU"
-		play_again_btn.text = "PLAY AGAIN"
-		play_again_btn.disabled = false
 		_randomize_arcade_target()
 	else:
-		player_name_lbl.text = "YOU"
-		ai_name_lbl.text = "OPPONENT"
-		renderer.opponent_paddle_theme = {}
 		mode_badge_lbl.text = "CLASSIC TO 11  •  " + GameState.get_difficulty_name()
 		renderer.arcade_target_active = false
-		pause_title_lbl.text = "PAUSED"
-		pause_restart_btn.visible = true
-		pause_menu_btn.text = "MAIN MENU"
-		play_again_btn.text = "PLAY AGAIN"
-		play_again_btn.disabled = false
 
 	_update_hud()
 	_setup_serve()
@@ -215,19 +102,24 @@ func _setup_serve() -> void:
 	phase = Phase.WAIT_SERVE
 	current_rally = 0
 	net_faulted = false
-	_awaiting_remote_shot = false
-	phase_timer = 0.85 if (server == "ai" and not _is_online()) else 0.0
+	swing_timer = 0.0
+	chop_timer = 0.0
+	ai_bounce_seen = false
+	ai_vel = Vector2.ZERO
+	phase_timer = 0.85 if server == "ai" else 0.0
 	ball.reset_to(Vector3(0.0, 0.28, 0.06 if server == "player" else 2.68))
-	if not _is_online():
-		renderer.ai_paddle_pos = Vector3(0.0, 0.28, 2.84)
+	renderer.ai_paddle_pos = Vector3(0.0, 0.28, 2.84)
+	renderer.ai_paddle_vel = Vector2.ZERO
+	renderer.player_paddle_lunge = 0.0
 	ai_target_xy = Vector2(0.0, 0.28)
+	ai_target_z = 2.84
 	_update_hud()
 
 	if server == "player":
-		prompt_lbl.text = "CLICK OR PRESS SPACE TO SERVE"
+		prompt_lbl.text = "LEFT CLICK / SPACE: SERVE  •  RIGHT CLICK: CHOP SERVE"
 		prompt_lbl.visible = true
 	else:
-		prompt_lbl.text = ("WAITING FOR %s TO SERVE..." % NetworkManager.opponent_name.to_upper()) if _is_online() else "OPPONENT SERVING..."
+		prompt_lbl.text = "OPPONENT SERVING..."
 		prompt_lbl.visible = true
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -239,29 +131,42 @@ func _unhandled_input(event: InputEvent) -> void:
 	if paused or phase == Phase.MATCH_OVER:
 		return
 
+	var is_primary_press := event.is_action_pressed("ui_accept")
+	var is_chop_press := false
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			is_primary_press = true
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			is_chop_press = true
+	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_SHIFT:
+		is_chop_press = true
+
 	if phase == Phase.WAIT_SERVE and server == "player":
-		var is_serve_press := event.is_action_pressed("ui_accept")
-		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-			is_serve_press = true
-		if is_serve_press:
-			_perform_player_serve()
+		if is_primary_press:
+			_perform_player_serve(false)
+		elif is_chop_press:
+			_perform_player_serve(true)
+	elif phase == Phase.PLAYING:
+		if is_primary_press:
+			swing_timer = 0.20
+			chop_timer = 0.0
+			renderer.player_paddle_lunge = 1.0
+		elif is_chop_press:
+			chop_timer = 0.24
+			swing_timer = 0.0
+			renderer.player_paddle_lunge = -0.75
 
 func _process(delta: float) -> void:
-	if paused and not _is_online():
+	if paused:
 		return
 
-	if not paused:
-		_update_player_paddle(delta)
+	_update_player_paddle(delta)
 	_update_shake(delta)
-
-	if _is_online():
-		_update_remote_paddle_interp(delta)
-		if phase != Phase.MATCH_OVER:
-			NetworkManager.send_pose(renderer.player_paddle_pos, renderer.player_paddle_vel)
-		if _net_notice_timer > 0.0:
-			_net_notice_timer -= delta
-			if _net_notice_timer <= 0.0:
-				net_notice_lbl.visible = false
+	if swing_timer > 0.0:
+		swing_timer = maxf(0.0, swing_timer - delta)
+	if chop_timer > 0.0:
+		chop_timer = maxf(0.0, chop_timer - delta)
+	renderer.player_paddle_lunge = move_toward(renderer.player_paddle_lunge, 0.0, delta * 5.5)
 
 	if phase == Phase.WAIT_SERVE:
 		if server == "player":
@@ -276,10 +181,9 @@ func _process(delta: float) -> void:
 				0.28 + sin(Time.get_ticks_msec() * 0.006) * 0.025,
 				2.70
 			)
-			if not _is_online():
-				phase_timer -= delta
-				if phase_timer <= 0.0:
-					_perform_ai_serve()
+			phase_timer -= delta
+			if phase_timer <= 0.0:
+				_perform_ai_serve()
 	elif phase == Phase.POINT_OVER:
 		phase_timer -= delta
 		if phase_timer <= 0.0:
@@ -289,19 +193,13 @@ func _process(delta: float) -> void:
 	renderer.update_vfx(delta)
 
 func _physics_process(delta: float) -> void:
-	if (paused and not _is_online()) or phase != Phase.PLAYING:
+	if paused or phase != Phase.PLAYING:
 		return
 
 	ball.step(delta)
 	_check_player_hit()
-	if _is_online():
-		if ball.active and ball.last_hitter == "player" and ball.bounced_on_target_side and ball.pos.z > 2.95 and _awaiting_remote_shot:
-			# Wait cleanly near opponent's paddle plane for incoming shot_relay or server point_over
-			ball.pos.z = 2.95
-			ball.active = false
-	else:
-		_update_ai(delta)
-		_check_ai_hit()
+	_update_ai(delta)
+	_check_ai_hit()
 
 func _update_player_paddle(dt: float) -> void:
 	var mouse_pos := get_viewport().get_mouse_position()
@@ -310,7 +208,11 @@ func _update_player_paddle(dt: float) -> void:
 	var target_y := clampf(world_pt.y, 0.08, 0.72)
 
 	var new_xy := Vector2(target_x, target_y)
-	if dt > 0.0001:
+	if not _has_prev_paddle:
+		_has_prev_paddle = true
+		prev_paddle_xy = new_xy
+		paddle_vel_smooth = Vector2.ZERO
+	elif dt > 0.0001:
 		var inst_vel := (new_xy - prev_paddle_xy) / dt
 		if inst_vel.length() > 14.0:
 			inst_vel = inst_vel.normalized() * 14.0
@@ -330,27 +232,57 @@ func _update_shake(dt: float) -> void:
 	else:
 		renderer.shake_offset = Vector2.ZERO
 
-func _perform_player_serve() -> void:
+func _perform_player_serve(force_chop: bool = false) -> void:
 	prompt_lbl.visible = false
 	phase = Phase.PLAYING
 	current_rally = 1
 	net_faulted = false
+	swing_timer = 0.0
+	chop_timer = 0.0
+	ai_bounce_seen = false
 	_update_hud()
 
-	var start := Vector3(clampf(renderer.player_paddle_pos.x, -0.56, 0.56), 0.28, 0.02)
-	var final_x := randf_range(-0.46, 0.46)
-	var vel := _compute_serve_vel(start, 0.55, final_x, 0.145)
-	ball.launch(start, vel, Vector2.ZERO, "player", false, false, true)
+	var pvel := renderer.player_paddle_vel
+	var start := Vector3(clampf(renderer.player_paddle_pos.x, -0.58, 0.58), 0.28, 0.02)
+	var spin_vec := Vector2.ZERO
+	if absf(pvel.x) > 0.35:
+		spin_vec.x = clampf(-pvel.x * 0.45, -2.8, 2.8)
+
+	var own_bounce_z := 0.54
+	var far_z := 2.02
+	var t1 := 0.142
+	var s_type := "serve"
+	if force_chop or pvel.y < -0.95:
+		spin_vec.y = clampf(-1.35 + minf(pvel.y, 0.0) * 0.35, -2.2, -1.1)
+		own_bounce_z = 0.48
+		far_z = randf_range(1.66, 1.88)
+		t1 = 0.156
+		s_type = "backspin"
+		renderer.player_paddle_lunge = -0.65
+		renderer.add_popup(start, "CHOP SERVE!", Color("#c084fc"))
+	elif pvel.y > 0.95:
+		spin_vec.y = clampf(1.25 + pvel.y * 0.3, 1.1, 2.2)
+		own_bounce_z = 0.58
+		far_z = randf_range(2.18, 2.46)
+		t1 = 0.130
+		s_type = "topspin"
+		renderer.player_paddle_lunge = 0.9
+		renderer.add_popup(start, "TOPSPIN SERVE!", Color("#fbbf24"))
+	elif absf(spin_vec.x) >= 1.2:
+		s_type = "curve"
+		renderer.add_popup(start, "CURVE SERVE!", Color("#38bdf8"))
+
+	var aim_x := clampf(
+		start.x * 0.32 + pvel.x * 0.13 + randf_range(-0.06, 0.06),
+		-0.56,
+		0.56
+	)
+	var vel := BallPhysics.solve_serve_velocity(start, own_bounce_z, aim_x, far_z, t1, spin_vec)
+	ball.launch(start, vel, spin_vec, "player", false, absf(spin_vec.x) >= 1.1, true, s_type)
 	renderer.player_swing_flash = 0.85
 	renderer.add_sparks(start, Color(0.8, 0.95, 1.0), 8, 180.0)
 	AudioManager.play("paddle_hit", 0.98, 1.06)
-	if _is_online():
-		_shot_seq += 1
-		_awaiting_remote_shot = true
-		NetworkManager.send_pose(renderer.player_paddle_pos, renderer.player_paddle_vel, true)
-		NetworkManager.send_shot(_shot_seq, start, vel, Vector2.ZERO, false, false, true)
-	else:
-		_reset_ai_reaction()
+	_reset_ai_reaction()
 
 func _perform_ai_serve() -> void:
 	prompt_lbl.visible = false
@@ -359,32 +291,47 @@ func _perform_ai_serve() -> void:
 	net_faulted = false
 	_update_hud()
 
-	var start := Vector3(randf_range(-0.38, 0.38), 0.28, 2.72)
+	var profile := _get_ai_profile()
+	var start := Vector3(randf_range(-0.42, 0.42), 0.28, 2.72)
 	renderer.ai_paddle_pos = start + Vector3(0, 0, 0.12)
-	var final_x := randf_range(-0.42, 0.42)
-	var vel := _compute_serve_vel(start, 2.19, final_x, 0.145)
-	ball.launch(start, vel, Vector2.ZERO, "ai", false, false, true)
+	var final_x := randf_range(-0.48, 0.48)
+	var far_z := randf_range(0.58, 0.98)
+	var own_bounce_z := 2.20
+	var t1 := 0.145
+	var spin_vec := Vector2.ZERO
+	var s_type := "serve"
+
+	var max_s_spin: float = profile["serve_spin"]
+	if max_s_spin > 0.1:
+		var roll := randf()
+		if roll < 0.38:
+			var side_dir := -1.0 if randf() < 0.5 else 1.0
+			spin_vec.x = side_dir * randf_range(max_s_spin * 0.65, max_s_spin)
+			s_type = "curve"
+		elif roll < 0.65:
+			spin_vec.y = randf_range(0.9, max_s_spin)
+			own_bounce_z = 2.15
+			far_z = randf_range(0.42, 0.68)
+			t1 = 0.132
+			s_type = "topspin"
+		elif roll < 0.84 and GameState.difficulty == GameState.Difficulty.LEGEND:
+			spin_vec.y = -randf_range(1.1, 1.7)
+			own_bounce_z = 2.28
+			far_z = randf_range(0.84, 1.08)
+			t1 = 0.156
+			s_type = "backspin"
+
+	var vel := BallPhysics.solve_serve_velocity(start, own_bounce_z, final_x, far_z, t1, spin_vec)
+	ball.launch(start, vel, spin_vec, "ai", false, absf(spin_vec.x) >= 1.1, true, s_type)
 	renderer.ai_swing_flash = 0.85
 	AudioManager.play("paddle_hit", 0.94, 1.02)
-
-func _compute_serve_vel(start: Vector3, bounce_z: float, final_target_x: float, time_to_bounce: float) -> Vector3:
-	var t1 := maxf(time_to_bounce, 0.1)
-	var g := BallPhysics.GRAVITY
-	var vz := (bounce_z - start.z) / t1
-	var vy0 := (BallPhysics.BALL_RADIUS - start.y - 0.5 * g * t1 * t1) / t1
-	var vy_in := vy0 + g * t1
-	var vy_out := absf(vy_in) * BallPhysics.TABLE_RESTITUTION
-	var t2 := (2.0 * vy_out) / absf(g)
-	var total_t := t1 + t2
-	var vx := (final_target_x - start.x) / total_t
-	return Vector3(vx, vy0, vz)
 
 func _check_player_hit() -> void:
 	if not ball.active or ball.last_hitter == "player" or ball.vel.z >= 0.0:
 		return
 	if not ball.bounced_on_target_side:
 		return
-	if ball.pos.z < -0.36 or ball.pos.z > 0.32:
+	if ball.pos.z < -0.38 or ball.pos.z > 0.36:
 		return
 
 	var world_dist := Vector2(
@@ -395,194 +342,341 @@ func _check_player_hit() -> void:
 	var paddle_screen := TableProjection.project_point(renderer.player_paddle_pos)
 	var screen_dist := ball_screen.distance_to(paddle_screen)
 
-	if world_dist <= 0.21 or screen_dist <= 82.0:
+	if world_dist <= 0.195 or screen_dist <= 78.0:
 		var pvel := renderer.player_paddle_vel
 		var swing_speed := pvel.length()
-		var is_smash := swing_speed > 4.2 and ball.pos.y > 0.15
-		var is_spin := absf(pvel.x) > 2.4 and not is_smash
+		var active_swing := swing_timer > 0.0
+		var active_chop := chop_timer > 0.0 or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+		var is_smash := (not active_chop) and ((swing_speed > 4.0 and ball.pos.y > 0.15) or (active_swing and ball.pos.y > 0.165))
+		var is_chop := active_chop or (not is_smash and pvel.y < -1.25)
 
-		var aim_x := clampf(
-			renderer.player_paddle_pos.x * 0.40 + pvel.x * 0.14 + (ball.pos.x - renderer.player_paddle_pos.x) * 1.4,
-			-0.66,
-			0.66
-		)
-		var aim_z := randf_range(1.88, 2.50)
-		var flight := randf_range(0.42, 0.50)
-		var min_clearance := 0.065
 		var spin_vec := Vector2.ZERO
+		if absf(pvel.x) > 0.30:
+			var side_mult := 0.48 if active_chop else 0.58
+			spin_vec.x = clampf(-pvel.x * side_mult, -3.6, 3.6)
 
 		if is_smash:
-			flight = randf_range(0.29, 0.34)
-			aim_z = randf_range(2.05, 2.58)
-			min_clearance = 0.032
+			spin_vec.y = clampf(0.85 + maxf(pvel.y, 0.0) * 0.25, 0.8, 1.8)
+		elif is_chop:
+			spin_vec.y = clampf(-1.25 + minf(pvel.y, 0.0) * 0.35, -2.6, -1.1)
+		else:
+			spin_vec.y = clampf(pvel.y * 0.52, -2.4, 2.8)
+
+		# Incoming spin interactions: sidespin gently deflects aim unless countered; backspin pulls flat shots lower/shorter
+		var incoming_side_deflect := clampf(ball.spin.x * 0.032, -0.10, 0.10)
+		var incoming_backspin := maxf(-ball.spin.y, 0.0)
+
+		var aim_x := clampf(
+			renderer.player_paddle_pos.x * 0.22 + pvel.x * 0.17 + (ball.pos.x - renderer.player_paddle_pos.x) * 0.55 + incoming_side_deflect,
+			-0.68,
+			0.68
+		)
+
+		var aim_z := 2.15
+		var flight := 0.45
+		var min_clearance := 0.062
+		var shot_type := "normal"
+		var is_spin := absf(spin_vec.x) >= 1.25 or absf(spin_vec.y) >= 1.15
+
+		if is_smash:
+			aim_z = clampf(2.18 + maxf(pvel.y, 0.0) * 0.06 + (0.14 if active_swing else 0.0), 2.02, 2.58)
+			flight = clampf(0.32 - (0.025 if active_swing else 0.0) - clampf((ball.pos.y - 0.20) * 0.08, 0.0, 0.03), 0.27, 0.35)
+			min_clearance = 0.028
+			shot_type = "smash"
 			smashes_hit += 1
 			shake_amount = 7.5
 			renderer.add_popup(ball.pos, "SMASH!", Color("#ff9f1c"))
 			renderer.add_sparks(ball.pos, Color("#ff6b1a"), 18, 360.0)
 			AudioManager.play("smash", 0.95, 1.08, 1.5)
-		elif is_spin:
-			spin_vec.x = clampf(-pvel.x * 0.35, -1.5, 1.5)
-			spin_vec.y = 0.5
-			renderer.add_popup(ball.pos, "CURVE!", Color("#38bdf8"))
-			renderer.add_sparks(ball.pos, Color("#38bdf8"), 12, 240.0)
-			AudioManager.play("paddle_hit", 1.08, 1.18)
+		elif is_chop:
+			aim_z = clampf(1.80 + pvel.y * 0.04 - (0.18 if active_chop else 0.0), 1.54, 1.98)
+			flight = randf_range(0.49, 0.57)
+			min_clearance = 0.056
+			shot_type = "backspin"
+			var label_txt := "DROP!" if aim_z < 1.76 else "SLICE!"
+			renderer.add_popup(ball.pos, label_txt, Color("#c084fc"))
+			renderer.add_sparks(ball.pos, Color("#c084fc"), 12, 210.0)
+			AudioManager.play("paddle_hit", 1.05, 1.15)
+		elif absf(spin_vec.x) >= 1.25:
+			aim_z = clampf(2.12 + pvel.y * 0.07 + (0.12 if active_swing else 0.0), 1.88, 2.54)
+			flight = clampf(0.46 - (0.035 if active_swing else 0.0) - clampf(absf(spin_vec.x) * 0.012, 0.0, 0.04), 0.38, 0.49)
+			min_clearance = 0.055
+			shot_type = "curve"
+			var curve_txt := "SUPER CURVE!" if absf(spin_vec.x) >= 2.1 else "CURVE!"
+			renderer.add_popup(ball.pos, curve_txt, Color("#38bdf8"))
+			renderer.add_sparks(ball.pos, Color("#38bdf8"), 14, 250.0)
+			AudioManager.play("paddle_hit", 1.08, 1.20)
+		elif spin_vec.y >= 1.15:
+			aim_z = clampf(2.24 + spin_vec.y * 0.08 + (0.12 if active_swing else 0.0), 2.02, 2.58)
+			flight = clampf(0.43 - spin_vec.y * 0.025 - (0.03 if active_swing else 0.0), 0.34, 0.45)
+			min_clearance = 0.046
+			shot_type = "topspin"
+			renderer.add_popup(ball.pos, "TOPSPIN!", Color("#fbbf24"))
+			renderer.add_sparks(ball.pos, Color("#fbbf24"), 12, 240.0)
+			AudioManager.play("paddle_hit", 1.02, 1.12)
 		else:
+			aim_z = clampf(2.08 + pvel.y * 0.07 + (0.16 if active_swing else 0.0), 1.84, 2.50)
+			flight = clampf(0.46 - (0.04 if active_swing else 0.0) - clampf(swing_speed * 0.012, 0.0, 0.05), 0.38, 0.49)
+			if active_swing:
+				renderer.add_popup(ball.pos, "DRIVE!", Color("#e2e8f0"))
 			renderer.add_sparks(ball.pos, Color("#f8fafc"), 8, 190.0)
 			AudioManager.play("paddle_hit", 0.95, 1.05)
 
+		# Heavy incoming backspin pulls flat, non-lifted returns shorter and lower over the net
+		if incoming_backspin > 1.0 and not is_smash and not is_chop and pvel.y < 0.35:
+			min_clearance = maxf(0.022, min_clearance - 0.024)
+			aim_z = maxf(1.72, aim_z - 0.14)
+
 		var target := Vector3(aim_x, BallPhysics.BALL_RADIUS, aim_z)
 		var launch_pos := ball.pos
-		var vel := _compute_arc_vel(launch_pos, target, flight, spin_vec, min_clearance)
-		ball.launch(launch_pos, vel, spin_vec, "player", is_smash, is_spin, false)
+		var vel := BallPhysics.solve_arc_velocity(launch_pos, target, flight, spin_vec, min_clearance)
+		ball.launch(launch_pos, vel, spin_vec, "player", is_smash, is_spin, false, shot_type)
+		swing_timer = 0.0
+		chop_timer = 0.0
+		ai_bounce_seen = false
 		renderer.player_swing_flash = 1.0
 		current_rally += 1
 		max_rally = maxi(max_rally, current_rally)
 		if GameState.game_mode == GameState.GameMode.ARCADE_RALLY:
 			arcade_points += (2 if is_smash else 1)
 		_update_hud()
-		if _is_online():
-			_shot_seq += 1
-			_awaiting_remote_shot = true
-			NetworkManager.send_pose(renderer.player_paddle_pos, renderer.player_paddle_vel, true)
-			NetworkManager.send_shot(_shot_seq, launch_pos, vel, spin_vec, is_smash, is_spin, false)
-		else:
-			_reset_ai_reaction()
+		_reset_ai_reaction()
+
+func _get_ai_profile() -> Dictionary:
+	if GameState.game_mode == GameState.GameMode.ARCADE_RALLY:
+		var rally_t := clampf(float(current_rally) / 28.0, 0.0, 1.0)
+		return {
+			"max_speed": lerpf(2.45, 3.50, rally_t),
+			"accel": lerpf(11.0, 16.0, rally_t),
+			"reaction": lerpf(0.13, 0.08, rally_t),
+			"error_max": lerpf(0.095, 0.05, rally_t),
+			"curve_read": lerpf(0.40, 0.68, rally_t),
+			"hit_radius": 0.155,
+			"smash_chance": lerpf(0.10, 0.24, rally_t),
+			"spin_chance": lerpf(0.20, 0.45, rally_t),
+			"smart_aim": lerpf(0.25, 0.55, rally_t),
+			"error_pressure_thresh": 0.56,
+			"error_rate": 0.10,
+			"lob_rate": 0.26,
+			"serve_spin": 0.85,
+		}
+
+	match GameState.difficulty:
+		GameState.Difficulty.ROOKIE:
+			return {
+				"max_speed": 1.95,
+				"accel": 8.0,
+				"reaction": 0.18,
+				"error_max": 0.17,
+				"curve_read": 0.20,
+				"hit_radius": 0.148,
+				"smash_chance": 0.04,
+				"spin_chance": 0.10,
+				"smart_aim": 0.10,
+				"error_pressure_thresh": 0.32,
+				"error_rate": 0.14,
+				"lob_rate": 0.32,
+				"serve_spin": 0.0,
+			}
+		GameState.Difficulty.LEGEND:
+			return {
+				"max_speed": 3.55,
+				"accel": 16.0,
+				"reaction": 0.085,
+				"error_max": 0.048,
+				"curve_read": 0.68,
+				"hit_radius": 0.155,
+				"smash_chance": 0.34,
+				"spin_chance": 0.62,
+				"smart_aim": 0.78,
+				"error_pressure_thresh": 0.54,
+				"error_rate": 0.14,
+				"lob_rate": 0.28,
+				"serve_spin": 1.95,
+			}
+		_:
+			return {
+				"max_speed": 2.75,
+				"accel": 12.0,
+				"reaction": 0.115,
+				"error_max": 0.068,
+				"curve_read": 0.45,
+				"hit_radius": 0.155,
+				"smash_chance": 0.16,
+				"spin_chance": 0.34,
+				"smart_aim": 0.45,
+				"error_pressure_thresh": 0.48,
+				"error_rate": 0.14,
+				"lob_rate": 0.28,
+				"serve_spin": 0.95,
+			}
 
 func _reset_ai_reaction() -> void:
-	var diff := GameState.difficulty
-	if GameState.game_mode == GameState.GameMode.ARCADE_RALLY:
-		ai_reaction_timer = maxf(0.03, 0.14 - current_rally * 0.004)
-		var err := maxf(0.02, 0.10 - current_rally * 0.003)
-		ai_error_offset = Vector2(randf_range(-err, err), randf_range(-err * 0.5, err * 0.5))
-		return
-
-	match diff:
-		GameState.Difficulty.ROOKIE:
-			ai_reaction_timer = 0.16
-			ai_error_offset = Vector2(randf_range(-0.14, 0.14), randf_range(-0.07, 0.07))
-		GameState.Difficulty.PRO:
-			ai_reaction_timer = 0.08
-			ai_error_offset = Vector2(randf_range(-0.06, 0.06), randf_range(-0.04, 0.04))
-		GameState.Difficulty.LEGEND:
-			ai_reaction_timer = 0.02
-			ai_error_offset = Vector2(randf_range(-0.02, 0.02), randf_range(-0.015, 0.015))
+	var profile := _get_ai_profile()
+	ai_reaction_timer = float(profile["reaction"])
+	var err: float = profile["error_max"]
+	# Scale error up when the incoming shot carries heavy curve or backspin
+	var spin_confusion := clampf(absf(ball.spin.x) * 0.015 + maxf(-ball.spin.y, 0.0) * 0.012, 0.0, 0.055)
+	var total_err := err + spin_confusion * (1.0 - float(profile["curve_read"]))
+	ai_error_offset = Vector2(randf_range(-total_err, total_err), randf_range(-total_err * 0.5, total_err * 0.5))
 
 func _update_ai(dt: float) -> void:
-	var speed := 3.5
-	if GameState.game_mode == GameState.GameMode.ARCADE_RALLY:
-		speed = minf(5.8, 3.0 + current_rally * 0.12)
-	else:
-		match GameState.difficulty:
-			GameState.Difficulty.ROOKIE: speed = 2.2
-			GameState.Difficulty.PRO: speed = 3.6
-			GameState.Difficulty.LEGEND: speed = 5.5
+	var profile := _get_ai_profile()
+	var max_speed: float = profile["max_speed"]
+	var accel: float = profile["accel"]
+	var cur_z: float = renderer.ai_paddle_pos.z
 
 	if ball.active and ball.vel.z > 0.0:
 		if ai_reaction_timer > 0.0:
 			ai_reaction_timer -= dt
 		else:
-			var time_to_ai := clampf((2.82 - ball.pos.z) / maxf(ball.vel.z, 0.5), 0.0, 0.8)
-			var pred_x := ball.pos.x + ball.vel.x * time_to_ai + ai_error_offset.x
-			var pred_y := clampf(ball.pos.y + 0.05 + ai_error_offset.y, 0.14, 0.58)
-			ai_target_xy = Vector2(clampf(pred_x, -0.95, 0.95), pred_y)
+			# Estimate whether this ball is short (will bounce before baseline z=2.74) and step forward in Z to meet it
+			var desired_z := 2.84
+			if ball.bounced_on_target_side:
+				var t_fall := maxf((ball.vel.y + sqrt(maxf(ball.vel.y * ball.vel.y + 2.0 * absf(BallPhysics.GRAVITY) * maxf(ball.pos.y - BallPhysics.BALL_RADIUS, 0.0), 0.0))) / absf(BallPhysics.GRAVITY), 0.08)
+				var pred_second_z := ball.pos.z + ball.vel.z * t_fall * 0.88
+				if pred_second_z < 2.82:
+					desired_z = clampf(pred_second_z - 0.12, 1.85, 2.84)
+			elif ball.shot_type == "backspin" or ball.vel.z < 3.8:
+				desired_z = 2.38
+			ai_target_z = desired_z
+
+			var time_to_ai := clampf((cur_z - ball.pos.z) / maxf(ball.vel.z, 0.6), 0.0, 0.85)
+			var curve_read: float = profile["curve_read"]
+			var magnus_factor := curve_read if not ball.bounced_on_target_side else lerpf(curve_read, 1.0, 0.6)
+			var curve_dx := 0.5 * ball.spin.x * BallPhysics.MAGNUS_SIDE * ball.vel.z * time_to_ai * time_to_ai * magnus_factor
+			var pred_x := ball.pos.x + ball.vel.x * time_to_ai + curve_dx + ai_error_offset.x
+			var pred_y := clampf(ball.pos.y + ball.vel.y * minf(time_to_ai, 0.14) * 0.4 + 0.04 + ai_error_offset.y, 0.14, 0.60)
+			ai_target_xy = Vector2(clampf(pred_x, -0.98, 0.98), pred_y)
 	else:
 		ai_target_xy = Vector2(0.0, 0.28)
+		ai_target_z = 2.84
 
 	var cur_xy := Vector2(renderer.ai_paddle_pos.x, renderer.ai_paddle_pos.y)
-	var next_xy := cur_xy.move_toward(ai_target_xy, speed * dt)
-	if dt > 0.0001:
-		renderer.ai_paddle_vel = (next_xy - ai_prev_xy) / dt
+	var to_target := ai_target_xy - cur_xy
+	var desired_vel := Vector2.ZERO
+	if to_target.length() > 0.002:
+		var stop_dist := (max_speed * max_speed) / (2.0 * maxf(accel, 0.1))
+		var target_spd := max_speed
+		if to_target.length() < stop_dist:
+			target_spd = max_speed * clampf(to_target.length() / maxf(stop_dist, 0.01), 0.15, 1.0)
+		desired_vel = to_target.normalized() * target_spd
+	ai_vel = ai_vel.move_toward(desired_vel, accel * dt)
+	var next_xy := cur_xy + ai_vel * dt
+	# Prevent overshooting very close targets
+	if (next_xy - cur_xy).length() > to_target.length() and to_target.length() < 0.04:
+		next_xy = ai_target_xy
+	var next_z := move_toward(cur_z, ai_target_z, max_speed * 0.72 * dt)
+	renderer.ai_paddle_vel = ai_vel
 	ai_prev_xy = next_xy
-	renderer.ai_paddle_pos = Vector3(next_xy.x, next_xy.y, 2.84)
+	renderer.ai_paddle_pos = Vector3(next_xy.x, next_xy.y, next_z)
 
 func _check_ai_hit() -> void:
 	if not ball.active or ball.last_hitter == "ai" or ball.vel.z <= 0.0:
 		return
-	if ball.pos.z < 2.60 or ball.pos.z > 3.02:
+	if absf(ball.pos.z - renderer.ai_paddle_pos.z) > 0.24:
 		return
 	if not ball.bounced_on_target_side:
 		return
 
+	var profile := _get_ai_profile()
+	var hit_radius: float = profile["hit_radius"]
 	var dist := Vector2(
 		ball.pos.x - renderer.ai_paddle_pos.x,
 		ball.pos.y - renderer.ai_paddle_pos.y
 	).length()
 
-	if dist <= 0.18:
-		var smash_chance := 0.15
-		if GameState.difficulty == GameState.Difficulty.ROOKIE:
-			smash_chance = 0.02
-		elif GameState.difficulty == GameState.Difficulty.LEGEND:
-			smash_chance = 0.35
+	if dist <= hit_radius:
+		var speed_ratio := clampf(renderer.ai_paddle_vel.length() / maxf(float(profile["max_speed"]), 0.1), 0.0, 1.0)
+		var stretch_ratio := clampf(dist / hit_radius, 0.0, 1.0)
+		var incoming_spin := clampf(absf(ball.spin.x) * 0.18 + maxf(-ball.spin.y, 0.0) * 0.25, 0.0, 1.0)
+		var ball_speed_factor := clampf((ball.vel.length() - 5.2) / 4.2, 0.0, 1.0)
+		var pressure := clampf(speed_ratio * 0.40 + stretch_ratio * 0.30 + incoming_spin * 0.20 + ball_speed_factor * 0.18, 0.0, 1.0)
 
-		var ai_smash := (randf() < smash_chance) and ball.pos.y > 0.22
+		var pressure_thresh: float = profile["error_pressure_thresh"]
+		var is_pressured := pressure >= pressure_thresh
+		var do_error := is_pressured and (randf() < float(profile["error_rate"]))
+		var do_lob := (not do_error) and is_pressured and (randf() < float(profile["lob_rate"]))
+
+		var smash_chance: float = profile["smash_chance"]
+		if is_pressured:
+			smash_chance *= 0.25
+		var ai_smash := (not do_error) and (not do_lob) and (randf() < smash_chance) and ball.pos.y > 0.21
+
+		# Smart placement biases toward the open half away from player's current paddle X
 		var aim_x := randf_range(-0.58, 0.58)
-		var aim_z := randf_range(0.42, 0.95)
-		var flight := randf_range(0.46, 0.56)
-		var min_clearance := 0.075
-		var spin_vec := Vector2.ZERO
+		if not do_error and randf() < float(profile["smart_aim"]):
+			var open_sign := -1.0 if renderer.player_paddle_pos.x >= 0.0 else 1.0
+			aim_x = open_sign * randf_range(0.32, 0.64)
 
-		if ai_smash:
-			flight = randf_range(0.32, 0.38)
-			min_clearance = 0.038
+		var aim_z := randf_range(0.42, 0.96)
+		var flight := randf_range(0.45, 0.55)
+		var min_clearance := 0.072
+		var spin_vec := Vector2.ZERO
+		var shot_type := "normal"
+
+		if do_error:
+			# Pressured mistake: either sail long/wide or clip net on heavy backspin
+			if ball.spin.y < -1.0 and randf() < 0.5:
+				aim_z = 1.28
+				min_clearance = -0.025
+				flight = 0.42
+			else:
+				aim_x = (-1.0 if aim_x < 0.0 else 1.0) * randf_range(0.84, 0.96)
+				aim_z = randf_range(-0.18, 0.45)
+				flight = 0.46
+			renderer.add_sparks(ball.pos, Color("#94a3b8"), 8, 160.0)
+			AudioManager.play("paddle_hit", 0.85, 0.95)
+		elif do_lob:
+			# High defensive lob when stretched, giving the player a smash chance
+			aim_x = randf_range(-0.38, 0.38)
+			aim_z = randf_range(0.70, 1.05)
+			flight = randf_range(0.60, 0.68)
+			min_clearance = 0.16
+			spin_vec.y = -0.7
+			shot_type = "backspin"
+			renderer.add_sparks(ball.pos, Color("#c084fc"), 8, 170.0)
+			AudioManager.play("paddle_hit", 0.88, 0.98)
+		elif ai_smash:
+			flight = randf_range(0.28, 0.33) if GameState.difficulty == GameState.Difficulty.LEGEND else randf_range(0.33, 0.39)
+			aim_z = randf_range(0.22, 0.62)
+			min_clearance = 0.032
+			spin_vec.y = 1.25
+			shot_type = "smash"
 			renderer.add_sparks(ball.pos, Color("#ff6b1a"), 12, 260.0)
 			AudioManager.play("smash", 0.9, 1.02, -1.0)
 		else:
-			if GameState.difficulty != GameState.Difficulty.ROOKIE and randf() < 0.22:
-				spin_vec.x = randf_range(-1.0, 1.0)
+			if randf() < float(profile["spin_chance"]):
+				var s_roll := randf()
+				if s_roll < 0.46:
+					var curve_mag := 2.95 if GameState.difficulty == GameState.Difficulty.LEGEND else 1.80
+					spin_vec.x = (-1.0 if randf() < 0.5 else 1.0) * randf_range(1.2, curve_mag)
+					shot_type = "curve"
+				elif s_roll < 0.78:
+					spin_vec.y = randf_range(1.2, 2.3)
+					flight = randf_range(0.36, 0.43) if GameState.difficulty == GameState.Difficulty.LEGEND else randf_range(0.40, 0.47)
+					aim_z = randf_range(0.16, 0.52)
+					min_clearance = 0.044
+					shot_type = "topspin"
+				else:
+					spin_vec.y = -randf_range(1.1, 1.8)
+					flight = randf_range(0.49, 0.56)
+					aim_z = randf_range(0.44, 0.78)
+					shot_type = "backspin"
 			renderer.add_sparks(ball.pos, Color("#60a5fa"), 8, 180.0)
 			AudioManager.play("paddle_hit", 0.9, 1.0)
 
 		var target := Vector3(aim_x, BallPhysics.BALL_RADIUS, aim_z)
-		var vel := _compute_arc_vel(ball.pos, target, flight, spin_vec, min_clearance)
-		ball.launch(ball.pos, vel, spin_vec, "ai", ai_smash, absf(spin_vec.x) > 0.5, false)
+		var vel := BallPhysics.solve_arc_velocity(ball.pos, target, flight, spin_vec, min_clearance)
+		ball.launch(ball.pos, vel, spin_vec, "ai", ai_smash, absf(spin_vec.x) >= 1.1 or absf(spin_vec.y) >= 1.1, false, shot_type)
 		renderer.ai_swing_flash = 1.0
 		current_rally += 1
 		max_rally = maxi(max_rally, current_rally)
 		_update_hud()
 
-func _compute_arc_vel(start: Vector3, target: Vector3, flight_time: float, spin_vec: Vector2, min_net_clearance: float) -> Vector3:
-	var t := maxf(flight_time, 0.22)
-	var g := BallPhysics.GRAVITY
-
-	# Closed-form minimum time t_min so the parabola clears NET_HEIGHT + min_net_clearance at z = NET_Z
-	if (start.z - TableProjection.NET_Z) * (target.z - TableProjection.NET_Z) < 0.0 and absf(target.z - start.z) > 0.01:
-		var alpha := (TableProjection.NET_Z - start.z) / (target.z - start.z)
-		var y_linear := (1.0 - alpha) * start.y + alpha * target.y
-		var min_y_net := TableProjection.NET_HEIGHT + min_net_clearance
-		if y_linear < min_y_net:
-			var needed_lift := min_y_net - y_linear
-			var denom := 0.5 * absf(g) * alpha * (1.0 - alpha)
-			if denom > 0.001:
-				var t_min := sqrt(needed_lift / denom)
-				t = maxf(t, t_min)
-
-	var vz := (target.z - start.z) / t
-	var vx := (target.x - start.x) / t - 0.5 * spin_vec.x * BallPhysics.MAGNUS_FACTOR * vz * t
-	var vy := (target.y - start.y - 0.5 * g * t * t) / t
-	return Vector3(vx, vy, vz)
-
 func _on_ball_bounced_table(world_pos: Vector3, on_ai_side: bool) -> void:
 	AudioManager.play("table_bounce", 0.94, 1.06)
 	renderer.add_ripple(world_pos)
-
-	if _is_online():
-		if ball.last_hitter == "player":
-			if not on_ai_side:
-				if ball.is_serve and ball.bounces_player_side == 1 and not net_faulted:
-					return
-				ball.active = false
-			elif ball.bounces_ai_side >= 2:
-				ball.active = false
-		elif ball.last_hitter == "ai":
-			if on_ai_side:
-				if ball.is_serve and ball.bounces_ai_side == 1 and not net_faulted:
-					return
-				ball.active = false
-			elif ball.bounces_player_side >= 2:
-				ball.active = false
-				_send_online_miss("DOUBLE_BOUNCE")
-		return
 
 	# Arcade bonus ring check
 	if GameState.game_mode == GameState.GameMode.ARCADE_RALLY and on_ai_side and ball.last_hitter == "player":
@@ -593,6 +687,13 @@ func _on_ball_bounced_table(world_pos: Vector3, on_ai_side: bool) -> void:
 			renderer.add_sparks(world_pos, Color("#fde047"), 14, 240.0)
 			_randomize_arcade_target()
 			_update_hud()
+
+	# Let AI react briefly to strong curve/backspin bounce kick on its side
+	if on_ai_side and ball.last_hitter == "player" and not ai_bounce_seen:
+		ai_bounce_seen = true
+		if absf(ball.spin.x) >= 1.2 or ball.spin.y <= -1.1:
+			var profile := _get_ai_profile()
+			ai_reaction_timer = maxf(ai_reaction_timer, float(profile["reaction"]) * 0.75)
 
 	# Check invalid own-side bounces and double-bounce points
 	if ball.last_hitter == "player":
@@ -626,10 +727,6 @@ func _on_ball_hit_net(world_pos: Vector3, clipped_top: bool) -> void:
 
 func _on_ball_oob(_reason: String) -> void:
 	if phase != Phase.PLAYING:
-		return
-	if _is_online():
-		if ball.last_hitter == "ai" and ball.bounced_on_target_side:
-			_send_online_miss("MISSED")
 		return
 	if ball.last_hitter == "player":
 		if ball.bounced_on_target_side:
@@ -755,227 +852,8 @@ func _on_resume_button_pressed() -> void:
 
 func _on_restart_button_pressed() -> void:
 	AudioManager.play("ui_click")
-	if _is_online():
-		if _opponent_left_room or _rematch_voted:
-			return
-		_rematch_voted = true
-		play_again_btn.disabled = true
-		play_again_btn.text = "WAITING FOR OPPONENT..."
-		NetworkManager.send_rematch_vote(true)
-		return
 	_start_new_match()
 
 func _on_menu_button_pressed() -> void:
 	AudioManager.play("ui_click")
-	if _is_online():
-		NetworkManager.leave_match()
 	get_tree().change_scene_to_file("res://scenes/MainMenu.tscn")
-
-# --- Online Multiplayer Handlers ---
-
-func _update_remote_paddle_interp(dt: float) -> void:
-	var alpha := clampf(dt * 24.0, 0.0, 1.0)
-	renderer.ai_paddle_pos = renderer.ai_paddle_pos.lerp(_remote_paddle_target, alpha)
-	renderer.ai_paddle_vel = renderer.ai_paddle_vel.lerp(_remote_paddle_vel_target, alpha)
-
-func _on_online_opp_pose(local_pos: Vector3, local_vel: Vector2) -> void:
-	_remote_paddle_target = Vector3(local_pos.x, local_pos.y, 2.84)
-	_remote_paddle_vel_target = local_vel
-
-func _on_online_shot_received(shot: Dictionary) -> void:
-	if phase == Phase.MATCH_OVER:
-		return
-	_awaiting_remote_shot = false
-	_remote_shot_seq = int(shot.get("seq", _remote_shot_seq + 1))
-	_miss_sent_for_seq = -1
-	phase = Phase.PLAYING
-	prompt_lbl.visible = false
-	status_banner.visible = false
-	net_faulted = false
-
-	var s_pos: Vector3 = shot["pos"]
-	var s_vel: Vector3 = shot["vel"]
-	var s_spin: Vector2 = shot["spin"]
-	var is_smash := bool(shot.get("is_smash", false))
-	var is_spin := bool(shot.get("is_spin", false))
-	var is_serve := bool(shot.get("is_serve", false))
-
-	renderer.ai_paddle_pos = Vector3(s_pos.x, s_pos.y, 2.84)
-	_remote_paddle_target = renderer.ai_paddle_pos
-	renderer.ai_swing_flash = 1.0
-
-	if is_smash:
-		shake_amount = 4.5
-		renderer.add_sparks(s_pos, Color("#ff6b1a"), 14, 280.0)
-		renderer.add_popup(s_pos, "SMASH!", Color("#ff9f1c"))
-		AudioManager.play("smash", 0.92, 1.04, -0.5)
-	elif is_spin:
-		renderer.add_sparks(s_pos, Color("#38bdf8"), 10, 220.0)
-		AudioManager.play("paddle_hit", 1.04, 1.14)
-	else:
-		renderer.add_sparks(s_pos, Color("#60a5fa"), 8, 180.0)
-		AudioManager.play("paddle_hit", 0.92, 1.02)
-
-	ball.launch(s_pos, s_vel, s_spin, "ai", is_smash, is_spin, is_serve)
-	current_rally = int(shot.get("rally", current_rally + 1))
-	max_rally = maxi(max_rally, current_rally)
-	_update_hud()
-
-	# Fast-forward deterministic trajectory by measured transit time
-	var transit_sec := clampf(float(shot.get("transit_ms", 40)) / 1000.0, 0.0, 0.16)
-	if transit_sec > 0.001 and ball.active:
-		ball.step_fixed(transit_sec)
-
-func _send_online_miss(reason: String) -> void:
-	if _miss_sent_for_seq == _remote_shot_seq:
-		return
-	_miss_sent_for_seq = _remote_shot_seq
-	NetworkManager.send_miss_report(_remote_shot_seq, reason)
-
-func _on_online_point_over(info: Dictionary) -> void:
-	if phase == Phase.MATCH_OVER:
-		return
-	_awaiting_remote_shot = false
-	ball.active = false
-	phase = Phase.POINT_OVER
-	phase_timer = 1.15
-	prompt_lbl.visible = false
-
-	var my_seat := NetworkManager.local_seat
-	var winner_seat := int(info.get("winner_seat", 0))
-	var won := (winner_seat == my_seat)
-	player_score = int(info.get("p0_score", 0) if my_seat == 0 else info.get("p1_score", 0))
-	ai_score = int(info.get("p1_score", 0) if my_seat == 0 else info.get("p0_score", 0))
-	server = "player" if int(info.get("next_server_seat", 0)) == my_seat else "ai"
-
-	var code := str(info.get("code", "POINT"))
-	status_banner.text = _format_online_point_banner(code, won)
-	status_banner.modulate = Color("#4ade80") if won else Color("#f87171")
-	status_banner.visible = true
-	AudioManager.play("score_win" if won else "score_lose")
-	_update_hud()
-
-func _format_online_point_banner(code: String, won: bool) -> String:
-	match code:
-		"ACE":
-			return "ACE!" if won else "ACED!"
-		"WINNER":
-			return "WINNER!" if won else "MISSED!"
-		"DOUBLE_BOUNCE":
-			return "POINT!" if won else "DOUBLE BOUNCE"
-		"NET_FAULT":
-			return "OPPONENT NET!" if won else "NET FAULT!"
-		"FAULT":
-			return "OPPONENT FAULT!" if won else "FAULT!"
-		"NET":
-			return "OPPONENT NET!" if won else "NET!"
-		"OUT":
-			return "OPPONENT OUT!" if won else "OUT!"
-		"MISSED":
-			return "WINNER!" if won else "MISSED!"
-	return "POINT!" if won else "POINT LOST"
-
-func _on_online_match_over(info: Dictionary) -> void:
-	_awaiting_remote_shot = false
-	ball.active = false
-	phase = Phase.MATCH_OVER
-	paused = false
-	pause_overlay.visible = false
-	status_banner.visible = false
-	prompt_lbl.visible = false
-	net_notice_lbl.visible = false
-	match_over_overlay.visible = true
-
-	var my_seat := NetworkManager.local_seat
-	var won := (int(info.get("winner_seat", 0)) == my_seat)
-	player_score = int(info.get("p0_score", 0) if my_seat == 0 else info.get("p1_score", 0))
-	ai_score = int(info.get("p1_score", 0) if my_seat == 0 else info.get("p0_score", 0))
-	_update_hud()
-
-	GameState.online_matches += 1
-	if won:
-		GameState.online_wins += 1
-		AudioManager.play("match_win")
-	GameState.save_stats()
-
-	var code := str(info.get("code", ""))
-	if won:
-		match_title_lbl.text = "OPPONENT FORFEITED!" if code == "FORFEIT" else "YOU WIN!"
-		match_title_lbl.modulate = Color("#4ade80")
-	else:
-		match_title_lbl.text = "DEFEAT"
-		match_title_lbl.modulate = Color("#f87171")
-
-	match_stats_lbl.text = "Final Score: %d - %d\nOpponent: %s\nMax Rally: %d\nSmashes Hit: %d" % [
-		player_score, ai_score, NetworkManager.opponent_name, max_rally, smashes_hit
-	]
-
-	_rematch_voted = false
-	if _opponent_left_room or code == "FORFEIT":
-		play_again_btn.disabled = true
-		play_again_btn.text = "OPPONENT LEFT"
-	else:
-		play_again_btn.disabled = false
-		play_again_btn.text = "REMATCH"
-
-func _on_online_opp_disconnected(grace_sec: int) -> void:
-	_net_notice_timer = 0.0
-	net_notice_lbl.text = "%s DISCONNECTED — WAITING %ds FOR RECONNECT..." % [NetworkManager.opponent_name.to_upper(), grace_sec]
-	net_notice_lbl.modulate = Color("#fde047")
-	net_notice_lbl.visible = true
-
-func _on_online_opp_reconnected() -> void:
-	_net_notice_timer = 2.5
-	net_notice_lbl.text = "%s RECONNECTED!" % NetworkManager.opponent_name.to_upper()
-	net_notice_lbl.modulate = Color("#4ade80")
-	net_notice_lbl.visible = true
-
-func _on_online_opp_left() -> void:
-	_opponent_left_room = true
-	if phase == Phase.MATCH_OVER:
-		play_again_btn.disabled = true
-		play_again_btn.text = "OPPONENT LEFT"
-
-func _on_online_rematch_status(p0_ready: bool, p1_ready: bool) -> void:
-	var my_seat := NetworkManager.local_seat
-	var opp_ready := p1_ready if my_seat == 0 else p0_ready
-	if opp_ready and not _rematch_voted:
-		play_again_btn.text = "REMATCH (OPP READY!)"
-
-func _on_online_rematch_started(new_server_seat: int) -> void:
-	NetworkManager.initial_scores.assign([0, 0])
-	NetworkManager.initial_server_seat = new_server_seat
-	_start_new_match()
-
-func _on_online_ping_updated(ms: int) -> void:
-	if _is_online():
-		mode_badge_lbl.text = "ONLINE 1V1  •  %dms" % ms
-
-func _on_online_match_reconnected(_info: Dictionary) -> void:
-	net_notice_lbl.visible = false
-	_start_new_match()
-
-func _on_online_error(code: String, msg: String) -> void:
-	if code == "RECONNECTING":
-		net_notice_lbl.text = msg
-		net_notice_lbl.modulate = Color("#fde047")
-		net_notice_lbl.visible = true
-
-func _on_online_connection_closed(reason: String) -> void:
-	if phase == Phase.MATCH_OVER:
-		_opponent_left_room = true
-		play_again_btn.disabled = true
-		play_again_btn.text = "DISCONNECTED"
-		return
-	phase = Phase.MATCH_OVER
-	paused = false
-	pause_overlay.visible = false
-	prompt_lbl.visible = false
-	status_banner.visible = false
-	net_notice_lbl.visible = false
-	match_over_overlay.visible = true
-	match_title_lbl.text = "CONNECTION LOST"
-	match_title_lbl.modulate = Color("#f87171")
-	match_stats_lbl.text = reason + "\nFinal Score: %d - %d" % [player_score, ai_score]
-	play_again_btn.disabled = true
-	play_again_btn.text = "OFFLINE"

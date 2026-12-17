@@ -6,11 +6,11 @@ var ball: BallPhysics
 var player_paddle_pos: Vector3 = Vector3(0.0, 0.25, -0.05)
 var player_paddle_vel: Vector2 = Vector2.ZERO
 var player_swing_flash: float = 0.0
+var player_paddle_lunge: float = 0.0
 
 var ai_paddle_pos: Vector3 = Vector3(0.0, 0.25, 2.84)
 var ai_paddle_vel: Vector2 = Vector2.ZERO
 var ai_swing_flash: float = 0.0
-var opponent_paddle_theme: Dictionary = {}
 
 var net_ripple: float = 0.0
 var net_ripple_x: float = 0.0
@@ -290,23 +290,37 @@ func _draw_net() -> void:
 	# Crisp white top tape
 	draw_line(n_tl, n_tr, Color("#f8fafc"), 4.0, true)
 
+func _shot_color(s_type: String) -> Color:
+	match s_type:
+		"smash": return Color("#ff7b1a")
+		"curve": return Color("#38bdf8")
+		"topspin": return Color("#fbbf24")
+		"backspin": return Color("#c084fc")
+		_: return Color(1.0, 1.0, 1.0)
+
 func _draw_ball_and_trail() -> void:
 	if ball == null:
 		return
 
-	# Draw trail
+	# Draw connected ribbon + tapered trail so spin curves read clearly
 	if ball.trail.size() >= 2:
+		var prev_screen := Vector2.ZERO
+		var prev_valid := false
 		for i in range(ball.trail.size()):
 			var tp: Dictionary = ball.trail[i]
 			var frac := float(i + 1) / float(ball.trail.size())
 			var proj := TableProjection.project(tp["pos"])
+			var screen_pt: Vector2 = proj["pos"]
 			var rad: float = BallPhysics.BALL_RADIUS * float(proj["scale"]) * frac * 0.92
-			var col := Color(1.0, 1.0, 1.0, frac * 0.28)
-			if tp["smash"]:
-				col = Color(1.0, 0.48, 0.08, frac * 0.55)
-			elif tp["spin"]:
-				col = Color(0.22, 0.85, 1.0, frac * 0.48)
-			draw_circle(proj["pos"], maxf(rad, 1.5), col)
+			var s_type := str(tp.get("type", "smash" if tp.get("smash", false) else ("curve" if tp.get("spin", false) else "normal")))
+			var base_col := _shot_color(s_type)
+			var alpha_scale := 0.52 if s_type != "normal" and s_type != "serve" else 0.28
+			var col := Color(base_col.r, base_col.g, base_col.b, frac * alpha_scale)
+			if prev_valid:
+				draw_line(prev_screen, screen_pt, Color(base_col.r, base_col.g, base_col.b, frac * alpha_scale * 0.72), maxf(rad * 1.35, 2.0), true)
+			draw_circle(screen_pt, maxf(rad, 1.5), col)
+			prev_screen = screen_pt
+			prev_valid = true
 
 	# Draw ball
 	var b_proj := TableProjection.project(ball.pos)
@@ -316,10 +330,18 @@ func _draw_ball_and_trail() -> void:
 	# Smash/spin/hit-ready outer aura
 	if ball.active and ball.last_hitter == "ai" and ball.vel.z < 0.0 and ball.bounced_on_target_side and ball.pos.z <= 0.38 and ball.pos.z >= -0.36:
 		draw_arc(b_pos, b_rad * 1.55, 0.0, TAU, 24, Color(0.25, 0.95, 0.55, 0.72), 2.5, true)
+	var aura_col := _shot_color(ball.shot_type)
 	if ball.is_smash:
-		draw_circle(b_pos, b_rad * 1.65, Color(1.0, 0.42, 0.05, 0.38))
-	elif ball.is_spin_shot:
-		draw_circle(b_pos, b_rad * 1.5, Color(0.2, 0.85, 1.0, 0.32))
+		draw_circle(b_pos, b_rad * 1.65, Color(aura_col.r, aura_col.g, aura_col.b, 0.38))
+	elif ball.shot_type in ["curve", "topspin", "backspin"]:
+		draw_circle(b_pos, b_rad * 1.48, Color(aura_col.r, aura_col.g, aura_col.b, 0.28))
+
+	# Spinning indicator arc when ball carries significant spin
+	var spin_mag := ball.spin.length()
+	if ball.active and spin_mag >= 0.85:
+		var spin_dir := -1.0 if ball.spin.x < 0.0 else 1.0
+		var ang := time_elapsed * (8.0 + spin_mag * 3.5) * spin_dir
+		draw_arc(b_pos, b_rad * 1.32, ang, ang + 2.2, 14, Color(aura_col.r, aura_col.g, aura_col.b, 0.78), 2.0, true)
 
 	# Base ball
 	var base_col := Color("#fffbeb") if not ball.is_smash else Color("#ffe0b2")
@@ -336,26 +358,23 @@ func _draw_ai_paddle() -> void:
 	var r := clampf(0.082 * s, 10.0, 42.0)
 	var tilt := clampf(ai_paddle_vel.x * 0.08, -0.35, 0.35)
 
-	var handle_col: Color = opponent_paddle_theme.get("handle", Color("#8b5a2b"))
-	var rubber_col: Color = opponent_paddle_theme.get("rubber", Color("#2563eb"))
-	var rim_col: Color = opponent_paddle_theme.get("rim", Color("#1e293b"))
-
 	draw_set_transform(p + shake_offset, tilt, Vector2.ONE)
 	# Handle
-	draw_rect(Rect2(-r * 0.18, r * 0.65, r * 0.36, r * 0.75), handle_col)
+	draw_rect(Rect2(-r * 0.18, r * 0.65, r * 0.36, r * 0.75), Color("#8b5a2b"))
 	# Rim
-	draw_circle(Vector2.ZERO, r, rim_col)
+	draw_circle(Vector2.ZERO, r, Color("#1e293b"))
 	# Rubber
-	draw_circle(Vector2.ZERO, r * 0.88, rubber_col)
+	draw_circle(Vector2.ZERO, r * 0.88, Color("#2563eb"))
 	# Highlight
 	draw_circle(Vector2(-r * 0.2, -r * 0.2), r * 0.45, Color(1.0, 1.0, 1.0, 0.14))
 	if ai_swing_flash > 0.0:
-		draw_circle(Vector2.ZERO, r * 1.15, Color(rim_col.r, rim_col.g, rim_col.b, ai_swing_flash * 0.42))
+		draw_circle(Vector2.ZERO, r * 1.15, Color(0.4, 0.8, 1.0, ai_swing_flash * 0.35))
 	draw_set_transform(shake_offset, 0.0, Vector2.ONE)
 
 func _draw_player_paddle() -> void:
 	var theme := GameState.get_paddle_theme()
-	var proj := TableProjection.project(player_paddle_pos)
+	var render_pos := player_paddle_pos + Vector3(0.0, 0.0, player_paddle_lunge * 0.11)
+	var proj := TableProjection.project(render_pos)
 	var p: Vector2 = proj["pos"]
 	var s: float = proj["scale"]
 	var r := clampf(0.088 * s, 26.0, 68.0)
@@ -385,10 +404,13 @@ func _draw_player_paddle() -> void:
 	# Glossy specular sheen
 	draw_arc(Vector2.ZERO, r * 0.68, -2.4, -0.8, 16, Color(1.0, 1.0, 1.0, 0.28), 4.0, true)
 
-	# Swing flash / speed aura
+	# Swing flash / active swing or chop ring / speed aura
 	if player_swing_flash > 0.0 or speed > 2.2:
 		var glow_a := maxf(player_swing_flash * 0.45, clampf((speed - 2.2) * 0.12, 0.0, 0.35))
 		draw_circle(Vector2.ZERO, r * 1.15, Color(rim.r, rim.g, rim.b, glow_a))
+	if absf(player_paddle_lunge) > 0.08:
+		var stance_col := Color(1.0, 0.62, 0.15, absf(player_paddle_lunge) * 0.65) if player_paddle_lunge > 0.0 else Color(0.75, 0.52, 0.99, absf(player_paddle_lunge) * 0.65)
+		draw_arc(Vector2.ZERO, r * 1.08, 0.0, TAU, 28, stance_col, 3.0, true)
 
 	draw_set_transform(shake_offset, 0.0, Vector2.ONE)
 

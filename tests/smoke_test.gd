@@ -68,5 +68,79 @@ func _run_tests() -> void:
 	var max_r: int = arena.max_rally
 	arena.queue_free()
 	await process_frame
-	print("ALL SMOKE & PHYSICS TESTS PASSED (rally=%d)" % max_r)
+
+	# 3. Verify curve, topspin, backspin, and two-bounce serve physics
+	var curve_ball := BallPhysics.new()
+	var curve_start := Vector3(-0.3, 0.28, 0.0)
+	var curve_target := Vector3(0.55, BallPhysics.BALL_RADIUS, 2.2)
+	var curve_vel := BallPhysics.solve_arc_velocity(curve_start, curve_target, 0.46, Vector2(3.4, 0.5), 0.055)
+	var curve_res := {"landed": Vector3.ZERO, "net_fault": false}
+	curve_ball.bounced_table.connect(func(wp: Vector3, _ai: bool) -> void:
+		if curve_res["landed"] == Vector3.ZERO:
+			curve_res["landed"] = wp
+	)
+	curve_ball.hit_net.connect(func(_wp: Vector3, clipped: bool) -> void:
+		if not clipped:
+			curve_res["net_fault"] = true
+	)
+	curve_ball.launch(curve_start, curve_vel, Vector2(3.4, 0.5), "player", false, true, false, "curve")
+	var max_curve_dev := 0.0
+	for _i in range(120):
+		curve_ball.step(1.0 / 120.0)
+		if curve_res["landed"] == Vector3.ZERO and curve_ball.active:
+			var frac := clampf((curve_ball.pos.z - curve_start.z) / (curve_target.z - curve_start.z), 0.0, 1.0)
+			max_curve_dev = maxf(max_curve_dev, absf(curve_ball.pos.x - lerpf(curve_start.x, curve_target.x, frac)))
+	if curve_res["net_fault"] or max_curve_dev < 0.22:
+		_fail("Curve shot bend too weak or hit net (dev=%.3f)" % max_curve_dev)
+		return
+	if Vector2(curve_res["landed"].x - curve_target.x, curve_res["landed"].z - curve_target.z).length() > 0.12:
+		_fail("Curve shot missed target by too much: %s" % str(curve_res["landed"]))
+		return
+
+	# Topspin vs Backspin post-bounce Z kick contrast
+	var top_ball := BallPhysics.new()
+	var top_vz := {"v": 0.0}
+	top_ball.bounced_table.connect(func(_wp: Vector3, _ai: bool) -> void:
+		if top_vz["v"] == 0.0:
+			top_vz["v"] = top_ball.vel.z
+	)
+	top_ball.launch(Vector3(0.0, 0.25, 0.0), BallPhysics.solve_arc_velocity(Vector3(0.0, 0.25, 0.0), Vector3(0.0, BallPhysics.BALL_RADIUS, 2.4), 0.37, Vector2(0.0, 2.5), 0.046), Vector2(0.0, 2.5), "player")
+	for _i in range(120):
+		top_ball.step(1.0 / 120.0)
+
+	var back_ball := BallPhysics.new()
+	var back_vz := {"v": 0.0}
+	back_ball.bounced_table.connect(func(_wp: Vector3, _ai: bool) -> void:
+		if back_vz["v"] == 0.0:
+			back_vz["v"] = back_ball.vel.z
+	)
+	back_ball.launch(Vector3(0.0, 0.25, 0.0), BallPhysics.solve_arc_velocity(Vector3(0.0, 0.25, 0.0), Vector3(0.0, BallPhysics.BALL_RADIUS, 1.7), 0.52, Vector2(0.0, -2.4), 0.056), Vector2(0.0, -2.4), "player")
+	for _i in range(120):
+		back_ball.step(1.0 / 120.0)
+
+	if float(top_vz["v"]) <= float(back_vz["v"]) + 3.0:
+		_fail("Topspin post-bounce speed (%.2f) should exceed backspin (%.2f)" % [float(top_vz["v"]), float(back_vz["v"])])
+		return
+
+	# Legal two-bounce curve serve check
+	var srv_ball := BallPhysics.new()
+	var srv_bounces: Array[bool] = []
+	var srv_fault := {"v": false}
+	srv_ball.bounced_table.connect(func(_wp: Vector3, on_ai: bool) -> void:
+		srv_bounces.append(on_ai)
+	)
+	srv_ball.hit_net.connect(func(_wp: Vector3, clipped: bool) -> void:
+		if not clipped:
+			srv_fault["v"] = true
+	)
+	srv_ball.launch(Vector3(-0.2, 0.28, 0.02), BallPhysics.solve_serve_velocity(Vector3(-0.2, 0.28, 0.02), 0.54, 0.42, 2.05, 0.142, Vector2(2.4, 0.0)), Vector2(2.4, 0.0), "player", false, true, true, "curve")
+	for _i in range(160):
+		srv_ball.step(1.0 / 120.0)
+		if srv_bounces.size() >= 2:
+			break
+	if srv_fault["v"] or srv_bounces.size() < 2 or srv_bounces[0] != false or srv_bounces[1] != true:
+		_fail("Curve serve failed legal 2-bounce validation: %s" % str(srv_bounces))
+		return
+
+	print("ALL SMOKE & PHYSICS TESTS PASSED (rally=%d, curve_dev=%.2fm)" % [max_r, max_curve_dev])
 	quit(0)

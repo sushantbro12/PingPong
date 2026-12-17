@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/MainMenu.gd" id="1_menu"]
 [ext_resource type="Script" path="res://scripts/MenuBackdrop.gd" id="2_bg"]
@@ -28,15 +28,6 @@ corner_radius_bottom_left = 8
 bg_color = Color(0.95, 0.55, 0.08, 1)
 border_width_bottom = 4
 border_color = Color(0.68, 0.32, 0.02, 1)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_online"]
-bg_color = Color(0.08, 0.68, 0.45, 1)
-border_width_bottom = 4
-border_color = Color(0.03, 0.42, 0.27, 1)
 corner_radius_top_left = 12
 corner_radius_top_right = 12
 corner_radius_bottom_right = 12
@@ -112,10 +103,10 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -285.0
+offset_left = -270.0
 offset_top = -175.0
-offset_right = 285.0
-offset_bottom = 265.0
+offset_right = 270.0
+offset_bottom = 245.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_card")
@@ -206,33 +197,19 @@ horizontal_alignment = 1
 layout_mode = 2
 theme_override_colors/font_color = Color(0.68, 0.78, 0.92, 1)
 theme_override_font_sizes/font_size = 14
-text = "Mouse: Move & Aim  •  Fast Swing: SMASH!  •  Side Swipe: CURVE SPIN!"
+text = "Mouse: Aim & Swipe to Spin/Curve  •  Left Click: Drive/Smash  •  Right Click: Chop/Drop"
 horizontal_alignment = 1
 autowrap_mode = 2
 
-[node name="ActionRow" type="HBoxContainer" parent="CenterCard/VBox"]
-layout_mode = 2
-theme_override_constants/separation = 14
-
-[node name="PlayButton" type="Button" parent="CenterCard/VBox/ActionRow"]
+[node name="PlayButton" type="Button" parent="CenterCard/VBox"]
 custom_minimum_size = Vector2(0, 58)
 layout_mode = 2
-size_flags_horizontal = 3
 theme_override_styles/normal = SubResource("StyleBoxFlat_play")
-theme_override_font_sizes/font_size = 21
-text = "PLAY SOLO"
-
-[node name="OnlineButton" type="Button" parent="CenterCard/VBox/ActionRow"]
-custom_minimum_size = Vector2(0, 58)
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_styles/normal = SubResource("StyleBoxFlat_online")
-theme_override_font_sizes/font_size = 21
-text = "ONLINE 1V1"
+theme_override_font_sizes/font_size = 24
+text = "PLAY NOW"
 
 [connection signal="pressed" from="TopRight/SoundButton" to="." method="_on_sound_button_pressed"]
 [connection signal="pressed" from="CenterCard/VBox/ModeRow/ModeButton" to="." method="_on_mode_button_pressed"]
 [connection signal="pressed" from="CenterCard/VBox/DiffRow/DiffButton" to="." method="_on_diff_button_pressed"]
 [connection signal="pressed" from="CenterCard/VBox/PaddleRow/PaddleButton" to="." method="_on_paddle_button_pressed"]
-[connection signal="pressed" from="CenterCard/VBox/ActionRow/PlayButton" to="." method="_on_play_button_pressed"]
-[connection signal="pressed" from="CenterCard/VBox/ActionRow/OnlineButton" to="." method="_on_online_button_pressed"]
+[connection signal="pressed" from="CenterCard/VBox/PlayButton" to="." method="_on_play_button_pressed"]

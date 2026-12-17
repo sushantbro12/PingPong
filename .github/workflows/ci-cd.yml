@@ -51,6 +51,7 @@ jobs:
           godot --version
           godot --headless --import
           timeout 45s godot --headless --script res://tests/smoke_test.gd
+          timeout 45s godot --headless --script res://tests/online_integration_test.gd
 
   build:
     name: Build (${{ matrix.target }})

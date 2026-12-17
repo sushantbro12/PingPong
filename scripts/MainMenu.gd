@@ -11,6 +11,13 @@ extends Control
 var _anim_t: float = 0.0
 
 func _ready() -> void:
+	if NetworkManager.is_cli_server_mode():
+		visible = false
+		set_process(false)
+		return
+	NetworkManager.stop_all()
+	if GameState.game_mode == GameState.GameMode.ONLINE_1V1:
+		GameState.game_mode = GameState.GameMode.CLASSIC
 	_refresh_ui()
 
 func _process(delta: float) -> void:
@@ -30,8 +37,9 @@ func _refresh_ui() -> void:
 	paddle_btn.text = theme["name"]
 	paddle_swatch.color = theme["rubber"]
 	sound_btn.text = "SFX: ON" if GameState.sound_enabled else "SFX: OFF"
-	stats_lbl.text = "Matches Won: %d   •   Best Arcade Score: %d" % [
+	stats_lbl.text = "Solo Wins: %d  •  Online Wins: %d  •  Best Arcade: %d" % [
 		GameState.total_wins,
+		GameState.online_wins,
 		GameState.best_arcade_rally
 	]
 
@@ -62,4 +70,10 @@ func _on_sound_button_pressed() -> void:
 
 func _on_play_button_pressed() -> void:
 	AudioManager.play("ui_click")
+	if GameState.game_mode == GameState.GameMode.ONLINE_1V1:
+		GameState.game_mode = GameState.GameMode.CLASSIC
 	get_tree().change_scene_to_file("res://scenes/GameArena.tscn")
+
+func _on_online_button_pressed() -> void:
+	AudioManager.play("ui_click")
+	get_tree().change_scene_to_file("res://scenes/OnlineLobby.tscn")

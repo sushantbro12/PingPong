@@ -10,6 +10,7 @@ var player_swing_flash: float = 0.0
 var ai_paddle_pos: Vector3 = Vector3(0.0, 0.25, 2.84)
 var ai_paddle_vel: Vector2 = Vector2.ZERO
 var ai_swing_flash: float = 0.0
+var opponent_paddle_theme: Dictionary = {}
 
 var net_ripple: float = 0.0
 var net_ripple_x: float = 0.0
@@ -111,8 +112,8 @@ func _draw() -> void:
 	_draw_popups()
 
 func _draw_stadium() -> void:
-	# Deep arena background
-	draw_rect(Rect2(-40, -40, 1360, 800), Color("#070c18"))
+	# Deep arena background (oversized to cover any expanded window aspect ratio)
+	draw_rect(Rect2(-500, -400, 2600, 1600), Color("#070c18"))
 
 	# Upper stadium atmospheric glow
 	draw_circle(Vector2(640, 120), 460, Color(0.08, 0.17, 0.36, 0.35))
@@ -335,17 +336,21 @@ func _draw_ai_paddle() -> void:
 	var r := clampf(0.082 * s, 10.0, 42.0)
 	var tilt := clampf(ai_paddle_vel.x * 0.08, -0.35, 0.35)
 
+	var handle_col: Color = opponent_paddle_theme.get("handle", Color("#8b5a2b"))
+	var rubber_col: Color = opponent_paddle_theme.get("rubber", Color("#2563eb"))
+	var rim_col: Color = opponent_paddle_theme.get("rim", Color("#1e293b"))
+
 	draw_set_transform(p + shake_offset, tilt, Vector2.ONE)
 	# Handle
-	draw_rect(Rect2(-r * 0.18, r * 0.65, r * 0.36, r * 0.75), Color("#8b5a2b"))
+	draw_rect(Rect2(-r * 0.18, r * 0.65, r * 0.36, r * 0.75), handle_col)
 	# Rim
-	draw_circle(Vector2.ZERO, r, Color("#1e293b"))
+	draw_circle(Vector2.ZERO, r, rim_col)
 	# Rubber
-	draw_circle(Vector2.ZERO, r * 0.88, Color("#2563eb"))
+	draw_circle(Vector2.ZERO, r * 0.88, rubber_col)
 	# Highlight
 	draw_circle(Vector2(-r * 0.2, -r * 0.2), r * 0.45, Color(1.0, 1.0, 1.0, 0.14))
 	if ai_swing_flash > 0.0:
-		draw_circle(Vector2.ZERO, r * 1.15, Color(0.4, 0.8, 1.0, ai_swing_flash * 0.35))
+		draw_circle(Vector2.ZERO, r * 1.15, Color(rim_col.r, rim_col.g, rim_col.b, ai_swing_flash * 0.42))
 	draw_set_transform(shake_offset, 0.0, Vector2.ONE)
 
 func _draw_player_paddle() -> void:

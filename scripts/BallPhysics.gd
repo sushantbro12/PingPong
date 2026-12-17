@@ -119,9 +119,10 @@ func _substep(dt: float) -> void:
 		if on_table_x and on_table_z:
 			pos.y = BALL_RADIUS
 			vel.y = absf(vel.y) * TABLE_RESTITUTION
-			# Spin kick on bounce
-			vel.z += spin.y * 0.14
-			vel.x += spin.x * 0.12
+			# Spin kick on bounce (directed along shot travel Z so mirrored seats match)
+			var dir_z := signf(vel.z) if absf(vel.z) > 0.001 else 1.0
+			vel.z += spin.y * 0.14 * dir_z
+			vel.x += spin.x * 0.12 * dir_z
 			spin *= 0.6
 			is_smash = false
 
@@ -142,3 +143,11 @@ func _substep(dt: float) -> void:
 	if pos.y < -0.52 or pos.z < -1.40 or pos.z > 4.20 or absf(pos.x) > 2.35:
 		active = false
 		out_of_bounds.emit("oob")
+
+func step_fixed(duration: float, max_step: float = 1.0 / 120.0) -> void:
+	## Advance simulation across `duration` seconds using deterministic small steps.
+	var remaining := maxf(duration, 0.0)
+	while remaining > 0.0001 and active:
+		var dt := minf(remaining, max_step)
+		step(dt)
+		remaining -= dt

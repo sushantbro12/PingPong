@@ -1,0 +1,430 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/OnlineLobby.gd" id="1_lobby"]
+[ext_resource type="Script" path="res://scripts/MenuBackdrop.gd" id="2_bg"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_card"]
+bg_color = Color(0.05, 0.1, 0.21, 0.92)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.24, 0.65, 1, 0.72)
+corner_radius_top_left = 18
+corner_radius_top_right = 18
+corner_radius_bottom_right = 18
+corner_radius_bottom_left = 18
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_subcard"]
+bg_color = Color(0.07, 0.14, 0.28, 0.9)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.24, 0.55, 0.92, 0.5)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn"]
+bg_color = Color(0.14, 0.42, 0.85, 1)
+border_width_bottom = 3
+border_color = Color(0.07, 0.22, 0.52, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_green"]
+bg_color = Color(0.08, 0.65, 0.42, 1)
+border_width_bottom = 3
+border_color = Color(0.04, 0.38, 0.24, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_orange"]
+bg_color = Color(0.92, 0.52, 0.08, 1)
+border_width_bottom = 3
+border_color = Color(0.62, 0.3, 0.02, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[node name="OnlineLobby" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_lobby")
+
+[node name="Backdrop" type="Node2D" parent="."]
+script = ExtResource("2_bg")
+
+[node name="TopRight" type="HBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -240.0
+offset_top = 18.0
+offset_right = -24.0
+offset_bottom = 58.0
+grow_horizontal = 0
+theme_override_constants/separation = 10
+
+[node name="SoundBtn" type="Button" parent="TopRight"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn")
+theme_override_font_sizes/font_size = 14
+text = "SFX: ON"
+
+[node name="BackBtn" type="Button" parent="TopRight"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn")
+theme_override_font_sizes/font_size = 14
+text = "BACK"
+
+[node name="HeaderBox" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -420.0
+offset_top = 22.0
+offset_right = 420.0
+offset_bottom = 105.0
+grow_horizontal = 2
+theme_override_constants/separation = 4
+
+[node name="Title" type="Label" parent="HeaderBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.98, 0.9, 1)
+theme_override_colors/font_shadow_color = Color(0.05, 0.2, 0.55, 0.95)
+theme_override_constants/shadow_offset_x = 2
+theme_override_constants/shadow_offset_y = 3
+theme_override_font_sizes/font_size = 40
+text = "ONLINE 1V1 LOBBY"
+horizontal_alignment = 1
+
+[node name="Subtitle" type="Label" parent="HeaderBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.45, 0.85, 1, 1)
+theme_override_font_sizes/font_size = 15
+text = "INTERNET MULTIPLAYER ACROSS WINDOWS • MACOS • LINUX"
+horizontal_alignment = 1
+
+[node name="MainCard" type="Panel" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -520.0
+offset_top = -235.0
+offset_right = 520.0
+offset_bottom = 305.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_card")
+
+[node name="VBox" type="VBoxContainer" parent="MainCard"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_top = 20.0
+offset_right = -24.0
+offset_bottom = -20.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 16
+
+[node name="ProfileRow" type="HBoxContainer" parent="MainCard/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="NickLbl" type="Label" parent="MainCard/VBox/ProfileRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 0.88, 1, 1)
+theme_override_font_sizes/font_size = 15
+text = "PLAYER NAME:"
+
+[node name="NicknameEdit" type="LineEdit" parent="MainCard/VBox/ProfileRow"]
+custom_minimum_size = Vector2(210, 38)
+layout_mode = 2
+max_length = 14
+placeholder_text = "Player"
+
+[node name="PaddleLbl" type="Label" parent="MainCard/VBox/ProfileRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 0.88, 1, 1)
+theme_override_font_sizes/font_size = 15
+text = "  PADDLE:"
+
+[node name="Swatch" type="ColorRect" parent="MainCard/VBox/ProfileRow"]
+custom_minimum_size = Vector2(30, 38)
+layout_mode = 2
+color = Color(0.9, 0.18, 0.18, 1)
+
+[node name="PaddleBtn" type="Button" parent="MainCard/VBox/ProfileRow"]
+custom_minimum_size = Vector2(180, 38)
+layout_mode = 2
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn")
+theme_override_font_sizes/font_size = 14
+text = "Crimson Pro"
+
+[node name="Spacer" type="Control" parent="MainCard/VBox/ProfileRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="PingLabel" type="Label" parent="MainCard/VBox/ProfileRow"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.45, 0.9, 0.7, 1)
+theme_override_font_sizes/font_size = 15
+text = "PING: --"
+
+[node name="Columns" type="HBoxContainer" parent="MainCard/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 18
+
+[node name="RelayCard" type="Panel" parent="MainCard/VBox/Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("StyleBoxFlat_subcard")
+
+[node name="VBox" type="VBoxContainer" parent="MainCard/VBox/Columns/RelayCard"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 18.0
+offset_top = 16.0
+offset_right = -18.0
+offset_bottom = -16.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 14
+
+[node name="Title" type="Label" parent="MainCard/VBox/Columns/RelayCard/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.99, 0.82, 0.28, 1)
+theme_override_font_sizes/font_size = 18
+text = "RELAY SERVER (QUICK MATCH & ROOMS)"
+horizontal_alignment = 1
+
+[node name="Desc" type="Label" parent="MainCard/VBox/Columns/RelayCard/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.8, 0.95, 1)
+theme_override_font_sizes/font_size = 13
+text = "Works across any router/firewall when connected to a hosted SpinMaster Relay Server."
+autowrap_mode = 2
+
+[node name="RelayUrlRow" type="HBoxContainer" parent="MainCard/VBox/Columns/RelayCard/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="UrlLbl" type="Label" parent="MainCard/VBox/Columns/RelayCard/VBox/RelayUrlRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "Server:"
+
+[node name="RelayUrlEdit" type="LineEdit" parent="MainCard/VBox/Columns/RelayCard/VBox/RelayUrlRow"]
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "wss://your-relay.example.com or ws://127.0.0.1:8080"
+
+[node name="RelayActions" type="HBoxContainer" parent="MainCard/VBox/Columns/RelayCard/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="QuickMatchBtn" type="Button" parent="MainCard/VBox/Columns/RelayCard/VBox/RelayActions"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/normal = SubResource("StyleBoxFlat_green")
+theme_override_font_sizes/font_size = 16
+text = "QUICK MATCH"
+
+[node name="CreateRoomBtn" type="Button" parent="MainCard/VBox/Columns/RelayCard/VBox/RelayActions"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn")
+theme_override_font_sizes/font_size = 16
+text = "CREATE ROOM"
+
+[node name="CreatedCodeRow" type="HBoxContainer" parent="MainCard/VBox/Columns/RelayCard/VBox"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="CodeLabel" type="Label" parent="MainCard/VBox/Columns/RelayCard/VBox/CreatedCodeRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.99, 0.88, 0.35, 1)
+theme_override_font_sizes/font_size = 20
+text = "ROOM CODE: -----"
+
+[node name="CopyCodeBtn" type="Button" parent="MainCard/VBox/Columns/RelayCard/VBox/CreatedCodeRow"]
+custom_minimum_size = Vector2(100, 36)
+layout_mode = 2
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn")
+theme_override_font_sizes/font_size = 14
+text = "COPY"
+
+[node name="JoinCodeRow" type="HBoxContainer" parent="MainCard/VBox/Columns/RelayCard/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="JoinCodeEdit" type="LineEdit" parent="MainCard/VBox/Columns/RelayCard/VBox/JoinCodeRow"]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+size_flags_horizontal = 3
+max_length = 8
+placeholder_text = "Enter Room Code (e.g. K7P9M)"
+
+[node name="JoinRoomBtn" type="Button" parent="MainCard/VBox/Columns/RelayCard/VBox/JoinCodeRow"]
+custom_minimum_size = Vector2(130, 40)
+layout_mode = 2
+theme_override_styles/normal = SubResource("StyleBoxFlat_orange")
+theme_override_font_sizes/font_size = 15
+text = "JOIN ROOM"
+
+[node name="DirectCard" type="Panel" parent="MainCard/VBox/Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("StyleBoxFlat_subcard")
+
+[node name="VBox" type="VBoxContainer" parent="MainCard/VBox/Columns/DirectCard"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 18.0
+offset_top = 16.0
+offset_right = -18.0
+offset_bottom = -16.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 14
+
+[node name="Title" type="Label" parent="MainCard/VBox/Columns/DirectCard/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.45, 0.9, 1, 1)
+theme_override_font_sizes/font_size = 18
+text = "DIRECT HOST / JOIN (NO RELAY)"
+horizontal_alignment = 1
+
+[node name="Desc" type="Label" parent="MainCard/VBox/Columns/DirectCard/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.8, 0.95, 1)
+theme_override_font_sizes/font_size = 13
+text = "Host directly from your PC (auto UPnP), LAN, VPN (Tailscale/ZeroTier), or tunnel."
+autowrap_mode = 2
+
+[node name="HostRow" type="HBoxContainer" parent="MainCard/VBox/Columns/DirectCard/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="PortLbl" type="Label" parent="MainCard/VBox/Columns/DirectCard/VBox/HostRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "Port:"
+
+[node name="PortEdit" type="LineEdit" parent="MainCard/VBox/Columns/DirectCard/VBox/HostRow"]
+custom_minimum_size = Vector2(95, 42)
+layout_mode = 2
+text = "8765"
+
+[node name="HostDirectBtn" type="Button" parent="MainCard/VBox/Columns/DirectCard/VBox/HostRow"]
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/normal = SubResource("StyleBoxFlat_green")
+theme_override_font_sizes/font_size = 16
+text = "HOST DIRECT MATCH"
+
+[node name="HostInfoRow" type="HBoxContainer" parent="MainCard/VBox/Columns/DirectCard/VBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 10
+
+[node name="HostInfoLabel" type="Label" parent="MainCard/VBox/Columns/DirectCard/VBox/HostInfoRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 1
+theme_override_colors/font_color = Color(0.85, 0.93, 1, 1)
+theme_override_font_sizes/font_size = 13
+text = "Host info appears here."
+autowrap_mode = 2
+
+[node name="CopyAddrBtn" type="Button" parent="MainCard/VBox/Columns/DirectCard/VBox/HostInfoRow"]
+visible = false
+custom_minimum_size = Vector2(95, 38)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn")
+theme_override_font_sizes/font_size = 13
+text = "COPY IP"
+
+[node name="JoinDirectRow" type="HBoxContainer" parent="MainCard/VBox/Columns/DirectCard/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="DirectAddrEdit" type="LineEdit" parent="MainCard/VBox/Columns/DirectCard/VBox/JoinDirectRow"]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Host IP:Port (e.g. 203.0.113.5:8765)"
+
+[node name="JoinDirectBtn" type="Button" parent="MainCard/VBox/Columns/DirectCard/VBox/JoinDirectRow"]
+custom_minimum_size = Vector2(130, 40)
+layout_mode = 2
+theme_override_styles/normal = SubResource("StyleBoxFlat_orange")
+theme_override_font_sizes/font_size = 15
+text = "JOIN HOST"
+
+[node name="StatusRow" type="HBoxContainer" parent="MainCard/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="StatusLabel" type="Label" parent="MainCard/VBox/StatusRow"]
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 16
+text = "Ready."
+vertical_alignment = 1
+autowrap_mode = 2
+
+[node name="CancelBtn" type="Button" parent="MainCard/VBox/StatusRow"]
+visible = false
+custom_minimum_size = Vector2(130, 40)
+layout_mode = 2
+theme_override_styles/normal = SubResource("StyleBoxFlat_orange")
+theme_override_font_sizes/font_size = 15
+text = "CANCEL"
+
+[connection signal="pressed" from="TopRight/SoundBtn" to="." method="_on_sound_btn_pressed"]
+[connection signal="pressed" from="TopRight/BackBtn" to="." method="_on_back_btn_pressed"]
+[connection signal="pressed" from="MainCard/VBox/ProfileRow/PaddleBtn" to="." method="_on_paddle_btn_pressed"]
+[connection signal="pressed" from="MainCard/VBox/Columns/RelayCard/VBox/RelayActions/QuickMatchBtn" to="." method="_on_quick_match_btn_pressed"]
+[connection signal="pressed" from="MainCard/VBox/Columns/RelayCard/VBox/RelayActions/CreateRoomBtn" to="." method="_on_create_room_btn_pressed"]
+[connection signal="pressed" from="MainCard/VBox/Columns/RelayCard/VBox/CreatedCodeRow/CopyCodeBtn" to="." method="_on_copy_code_btn_pressed"]
+[connection signal="pressed" from="MainCard/VBox/Columns/RelayCard/VBox/JoinCodeRow/JoinRoomBtn" to="." method="_on_join_room_btn_pressed"]
+[connection signal="pressed" from="MainCard/VBox/Columns/DirectCard/VBox/HostRow/HostDirectBtn" to="." method="_on_host_direct_btn_pressed"]
+[connection signal="pressed" from="MainCard/VBox/Columns/DirectCard/VBox/HostInfoRow/CopyAddrBtn" to="." method="_on_copy_addr_btn_pressed"]
+[connection signal="pressed" from="MainCard/VBox/Columns/DirectCard/VBox/JoinDirectRow/JoinDirectBtn" to="." method="_on_join_direct_btn_pressed"]
+[connection signal="pressed" from="MainCard/VBox/StatusRow/CancelBtn" to="." method="_on_cancel_btn_pressed"]

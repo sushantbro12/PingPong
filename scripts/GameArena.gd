@@ -3,6 +3,8 @@ extends Node2D
 enum Phase { WAIT_SERVE, PLAYING, POINT_OVER, MATCH_OVER }
 
 @onready var renderer: ArenaRenderer = $ArenaRenderer
+@onready var player_name_lbl: Label = $HUD/TopBar/PlayerBox/NameLabel
+@onready var ai_name_lbl: Label = $HUD/TopBar/AIBox/NameLabel
 @onready var player_score_lbl: Label = $HUD/TopBar/PlayerBox/ScoreLabel
 @onready var ai_score_lbl: Label = $HUD/TopBar/AIBox/ScoreLabel
 @onready var player_serve_dot: ColorRect = $HUD/TopBar/PlayerBox/ServeDot
@@ -11,10 +13,15 @@ enum Phase { WAIT_SERVE, PLAYING, POINT_OVER, MATCH_OVER }
 @onready var rally_lbl: Label = $HUD/TopBar/CenterBox/RallyLabel
 @onready var prompt_lbl: Label = $HUD/PromptLabel
 @onready var status_banner: Label = $HUD/StatusBanner
+@onready var net_notice_lbl: Label = $HUD/NetNoticeLabel
 @onready var pause_overlay: Control = $HUD/PauseOverlay
+@onready var pause_title_lbl: Label = $HUD/PauseOverlay/Panel/VBox/Title
+@onready var pause_restart_btn: Button = $HUD/PauseOverlay/Panel/VBox/RestartBtn
+@onready var pause_menu_btn: Button = $HUD/PauseOverlay/Panel/VBox/MenuBtn
 @onready var match_over_overlay: Control = $HUD/MatchOverOverlay
 @onready var match_title_lbl: Label = $HUD/MatchOverOverlay/Panel/VBox/TitleLabel
 @onready var match_stats_lbl: Label = $HUD/MatchOverOverlay/Panel/VBox/StatsLabel
+@onready var play_again_btn: Button = $HUD/MatchOverOverlay/Panel/VBox/PlayAgainBtn
 @onready var sound_btn: Button = $HUD/TopBar/SoundButton
 
 var ball: BallPhysics
@@ -45,6 +52,21 @@ var ai_reaction_timer: float = 0.0
 var ai_error_offset: Vector2 = Vector2.ZERO
 var ai_prev_xy: Vector2 = Vector2(0.0, 0.28)
 
+# Online state
+var _shot_seq: int = 0
+var _miss_sent_for_seq: int = -1
+var _remote_shot_seq: int = 0
+var _awaiting_remote_shot: bool = false
+var _remote_paddle_target: Vector3 = Vector3(0.0, 0.28, 2.84)
+var _remote_paddle_vel_target: Vector2 = Vector2.ZERO
+var _opponent_left_room: bool = false
+var _rematch_voted: bool = false
+var _online_signals_connected: bool = false
+var _net_notice_timer: float = 0.0
+
+func _is_online() -> bool:
+	return GameState.game_mode == GameState.GameMode.ONLINE_1V1
+
 func _ready() -> void:
 	ball = BallPhysics.new()
 	ball.bounced_table.connect(_on_ball_bounced_table)
@@ -55,9 +77,65 @@ func _ready() -> void:
 	pause_overlay.visible = false
 	match_over_overlay.visible = false
 	status_banner.visible = false
+	net_notice_lbl.visible = false
 	_update_sound_button()
 
+	if _is_online():
+		_connect_online_signals()
+
 	_start_new_match()
+
+func _exit_tree() -> void:
+	_disconnect_online_signals()
+
+func _connect_online_signals() -> void:
+	if _online_signals_connected:
+		return
+	_online_signals_connected = true
+	NetworkManager.opponent_pose_received.connect(_on_online_opp_pose)
+	NetworkManager.shot_received.connect(_on_online_shot_received)
+	NetworkManager.point_over_received.connect(_on_online_point_over)
+	NetworkManager.match_over_received.connect(_on_online_match_over)
+	NetworkManager.opponent_disconnected.connect(_on_online_opp_disconnected)
+	NetworkManager.opponent_reconnected.connect(_on_online_opp_reconnected)
+	NetworkManager.opponent_left.connect(_on_online_opp_left)
+	NetworkManager.rematch_status_received.connect(_on_online_rematch_status)
+	NetworkManager.rematch_started.connect(_on_online_rematch_started)
+	NetworkManager.ping_updated.connect(_on_online_ping_updated)
+	NetworkManager.match_started.connect(_on_online_match_reconnected)
+	NetworkManager.error_received.connect(_on_online_error)
+	NetworkManager.connection_closed.connect(_on_online_connection_closed)
+
+func _disconnect_online_signals() -> void:
+	if not _online_signals_connected:
+		return
+	_online_signals_connected = false
+	if NetworkManager.opponent_pose_received.is_connected(_on_online_opp_pose):
+		NetworkManager.opponent_pose_received.disconnect(_on_online_opp_pose)
+	if NetworkManager.shot_received.is_connected(_on_online_shot_received):
+		NetworkManager.shot_received.disconnect(_on_online_shot_received)
+	if NetworkManager.point_over_received.is_connected(_on_online_point_over):
+		NetworkManager.point_over_received.disconnect(_on_online_point_over)
+	if NetworkManager.match_over_received.is_connected(_on_online_match_over):
+		NetworkManager.match_over_received.disconnect(_on_online_match_over)
+	if NetworkManager.opponent_disconnected.is_connected(_on_online_opp_disconnected):
+		NetworkManager.opponent_disconnected.disconnect(_on_online_opp_disconnected)
+	if NetworkManager.opponent_reconnected.is_connected(_on_online_opp_reconnected):
+		NetworkManager.opponent_reconnected.disconnect(_on_online_opp_reconnected)
+	if NetworkManager.opponent_left.is_connected(_on_online_opp_left):
+		NetworkManager.opponent_left.disconnect(_on_online_opp_left)
+	if NetworkManager.rematch_status_received.is_connected(_on_online_rematch_status):
+		NetworkManager.rematch_status_received.disconnect(_on_online_rematch_status)
+	if NetworkManager.rematch_started.is_connected(_on_online_rematch_started):
+		NetworkManager.rematch_started.disconnect(_on_online_rematch_started)
+	if NetworkManager.ping_updated.is_connected(_on_online_ping_updated):
+		NetworkManager.ping_updated.disconnect(_on_online_ping_updated)
+	if NetworkManager.match_started.is_connected(_on_online_match_reconnected):
+		NetworkManager.match_started.disconnect(_on_online_match_reconnected)
+	if NetworkManager.error_received.is_connected(_on_online_error):
+		NetworkManager.error_received.disconnect(_on_online_error)
+	if NetworkManager.connection_closed.is_connected(_on_online_connection_closed):
+		NetworkManager.connection_closed.disconnect(_on_online_connection_closed)
 
 func _start_new_match() -> void:
 	player_score = 0
@@ -70,16 +148,58 @@ func _start_new_match() -> void:
 	total_points_played = 0
 	server = "player"
 	paused = false
+	_shot_seq = 0
+	_miss_sent_for_seq = -1
+	_remote_shot_seq = 0
+	_awaiting_remote_shot = false
+	_opponent_left_room = false
+	_rematch_voted = false
+	_remote_paddle_target = Vector3(0.0, 0.28, 2.84)
+	_remote_paddle_vel_target = Vector2.ZERO
+
 	pause_overlay.visible = false
 	match_over_overlay.visible = false
+	status_banner.visible = false
+	net_notice_lbl.visible = false
 
-	if GameState.game_mode == GameState.GameMode.ARCADE_RALLY:
+	if _is_online():
+		var my_seat := NetworkManager.local_seat
+		player_score = NetworkManager.initial_scores[my_seat]
+		ai_score = NetworkManager.initial_scores[1 - my_seat]
+		server = "player" if NetworkManager.initial_server_seat == my_seat else "ai"
+		player_name_lbl.text = GameState.nickname
+		ai_name_lbl.text = NetworkManager.opponent_name
+		renderer.opponent_paddle_theme = GameState.get_paddle_theme_by_idx(NetworkManager.opponent_paddle_idx)
+		renderer.arcade_target_active = false
+		mode_badge_lbl.text = "ONLINE 1V1  •  %dms" % NetworkManager.ping_ms
+		pause_title_lbl.text = "MATCH MENU"
+		pause_restart_btn.visible = false
+		pause_menu_btn.text = "FORFEIT & LEAVE"
+		play_again_btn.text = "REMATCH"
+		play_again_btn.disabled = false
+	elif GameState.game_mode == GameState.GameMode.ARCADE_RALLY:
+		player_name_lbl.text = "YOU"
+		ai_name_lbl.text = "OPPONENT"
+		renderer.opponent_paddle_theme = {}
 		mode_badge_lbl.text = "ARCADE RALLY  •  LIVES: 3"
 		renderer.arcade_target_active = true
+		pause_title_lbl.text = "PAUSED"
+		pause_restart_btn.visible = true
+		pause_menu_btn.text = "MAIN MENU"
+		play_again_btn.text = "PLAY AGAIN"
+		play_again_btn.disabled = false
 		_randomize_arcade_target()
 	else:
+		player_name_lbl.text = "YOU"
+		ai_name_lbl.text = "OPPONENT"
+		renderer.opponent_paddle_theme = {}
 		mode_badge_lbl.text = "CLASSIC TO 11  •  " + GameState.get_difficulty_name()
 		renderer.arcade_target_active = false
+		pause_title_lbl.text = "PAUSED"
+		pause_restart_btn.visible = true
+		pause_menu_btn.text = "MAIN MENU"
+		play_again_btn.text = "PLAY AGAIN"
+		play_again_btn.disabled = false
 
 	_update_hud()
 	_setup_serve()
@@ -95,9 +215,11 @@ func _setup_serve() -> void:
 	phase = Phase.WAIT_SERVE
 	current_rally = 0
 	net_faulted = false
-	phase_timer = 0.85 if server == "ai" else 0.0
+	_awaiting_remote_shot = false
+	phase_timer = 0.85 if (server == "ai" and not _is_online()) else 0.0
 	ball.reset_to(Vector3(0.0, 0.28, 0.06 if server == "player" else 2.68))
-	renderer.ai_paddle_pos = Vector3(0.0, 0.28, 2.84)
+	if not _is_online():
+		renderer.ai_paddle_pos = Vector3(0.0, 0.28, 2.84)
 	ai_target_xy = Vector2(0.0, 0.28)
 	_update_hud()
 
@@ -105,7 +227,7 @@ func _setup_serve() -> void:
 		prompt_lbl.text = "CLICK OR PRESS SPACE TO SERVE"
 		prompt_lbl.visible = true
 	else:
-		prompt_lbl.text = "OPPONENT SERVING..."
+		prompt_lbl.text = ("WAITING FOR %s TO SERVE..." % NetworkManager.opponent_name.to_upper()) if _is_online() else "OPPONENT SERVING..."
 		prompt_lbl.visible = true
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -125,11 +247,21 @@ func _unhandled_input(event: InputEvent) -> void:
 			_perform_player_serve()
 
 func _process(delta: float) -> void:
-	if paused:
+	if paused and not _is_online():
 		return
 
-	_update_player_paddle(delta)
+	if not paused:
+		_update_player_paddle(delta)
 	_update_shake(delta)
+
+	if _is_online():
+		_update_remote_paddle_interp(delta)
+		if phase != Phase.MATCH_OVER:
+			NetworkManager.send_pose(renderer.player_paddle_pos, renderer.player_paddle_vel)
+		if _net_notice_timer > 0.0:
+			_net_notice_timer -= delta
+			if _net_notice_timer <= 0.0:
+				net_notice_lbl.visible = false
 
 	if phase == Phase.WAIT_SERVE:
 		if server == "player":
@@ -140,13 +272,14 @@ func _process(delta: float) -> void:
 			)
 		else:
 			ball.pos = Vector3(
-				renderer.ai_paddle_pos.x,
+				clampf(renderer.ai_paddle_pos.x, -0.60, 0.60),
 				0.28 + sin(Time.get_ticks_msec() * 0.006) * 0.025,
 				2.70
 			)
-			phase_timer -= delta
-			if phase_timer <= 0.0:
-				_perform_ai_serve()
+			if not _is_online():
+				phase_timer -= delta
+				if phase_timer <= 0.0:
+					_perform_ai_serve()
 	elif phase == Phase.POINT_OVER:
 		phase_timer -= delta
 		if phase_timer <= 0.0:
@@ -156,13 +289,19 @@ func _process(delta: float) -> void:
 	renderer.update_vfx(delta)
 
 func _physics_process(delta: float) -> void:
-	if paused or phase != Phase.PLAYING:
+	if (paused and not _is_online()) or phase != Phase.PLAYING:
 		return
 
 	ball.step(delta)
 	_check_player_hit()
-	_update_ai(delta)
-	_check_ai_hit()
+	if _is_online():
+		if ball.active and ball.last_hitter == "player" and ball.bounced_on_target_side and ball.pos.z > 2.95 and _awaiting_remote_shot:
+			# Wait cleanly near opponent's paddle plane for incoming shot_relay or server point_over
+			ball.pos.z = 2.95
+			ball.active = false
+	else:
+		_update_ai(delta)
+		_check_ai_hit()
 
 func _update_player_paddle(dt: float) -> void:
 	var mouse_pos := get_viewport().get_mouse_position()
@@ -205,7 +344,13 @@ func _perform_player_serve() -> void:
 	renderer.player_swing_flash = 0.85
 	renderer.add_sparks(start, Color(0.8, 0.95, 1.0), 8, 180.0)
 	AudioManager.play("paddle_hit", 0.98, 1.06)
-	_reset_ai_reaction()
+	if _is_online():
+		_shot_seq += 1
+		_awaiting_remote_shot = true
+		NetworkManager.send_pose(renderer.player_paddle_pos, renderer.player_paddle_vel, true)
+		NetworkManager.send_shot(_shot_seq, start, vel, Vector2.ZERO, false, false, true)
+	else:
+		_reset_ai_reaction()
 
 func _perform_ai_serve() -> void:
 	prompt_lbl.visible = false
@@ -286,15 +431,22 @@ func _check_player_hit() -> void:
 			AudioManager.play("paddle_hit", 0.95, 1.05)
 
 		var target := Vector3(aim_x, BallPhysics.BALL_RADIUS, aim_z)
-		var vel := _compute_arc_vel(ball.pos, target, flight, spin_vec, min_clearance)
-		ball.launch(ball.pos, vel, spin_vec, "player", is_smash, is_spin, false)
+		var launch_pos := ball.pos
+		var vel := _compute_arc_vel(launch_pos, target, flight, spin_vec, min_clearance)
+		ball.launch(launch_pos, vel, spin_vec, "player", is_smash, is_spin, false)
 		renderer.player_swing_flash = 1.0
 		current_rally += 1
 		max_rally = maxi(max_rally, current_rally)
 		if GameState.game_mode == GameState.GameMode.ARCADE_RALLY:
 			arcade_points += (2 if is_smash else 1)
 		_update_hud()
-		_reset_ai_reaction()
+		if _is_online():
+			_shot_seq += 1
+			_awaiting_remote_shot = true
+			NetworkManager.send_pose(renderer.player_paddle_pos, renderer.player_paddle_vel, true)
+			NetworkManager.send_shot(_shot_seq, launch_pos, vel, spin_vec, is_smash, is_spin, false)
+		else:
+			_reset_ai_reaction()
 
 func _reset_ai_reaction() -> void:
 	var diff := GameState.difficulty
@@ -414,6 +566,24 @@ func _on_ball_bounced_table(world_pos: Vector3, on_ai_side: bool) -> void:
 	AudioManager.play("table_bounce", 0.94, 1.06)
 	renderer.add_ripple(world_pos)
 
+	if _is_online():
+		if ball.last_hitter == "player":
+			if not on_ai_side:
+				if ball.is_serve and ball.bounces_player_side == 1 and not net_faulted:
+					return
+				ball.active = false
+			elif ball.bounces_ai_side >= 2:
+				ball.active = false
+		elif ball.last_hitter == "ai":
+			if on_ai_side:
+				if ball.is_serve and ball.bounces_ai_side == 1 and not net_faulted:
+					return
+				ball.active = false
+			elif ball.bounces_player_side >= 2:
+				ball.active = false
+				_send_online_miss("DOUBLE_BOUNCE")
+		return
+
 	# Arcade bonus ring check
 	if GameState.game_mode == GameState.GameMode.ARCADE_RALLY and on_ai_side and ball.last_hitter == "player":
 		var d := Vector2(world_pos.x - renderer.arcade_target_pos.x, world_pos.z - renderer.arcade_target_pos.z).length()
@@ -456,6 +626,10 @@ func _on_ball_hit_net(world_pos: Vector3, clipped_top: bool) -> void:
 
 func _on_ball_oob(_reason: String) -> void:
 	if phase != Phase.PLAYING:
+		return
+	if _is_online():
+		if ball.last_hitter == "ai" and ball.bounced_on_target_side:
+			_send_online_miss("MISSED")
 		return
 	if ball.last_hitter == "player":
 		if ball.bounced_on_target_side:
@@ -581,8 +755,227 @@ func _on_resume_button_pressed() -> void:
 
 func _on_restart_button_pressed() -> void:
 	AudioManager.play("ui_click")
+	if _is_online():
+		if _opponent_left_room or _rematch_voted:
+			return
+		_rematch_voted = true
+		play_again_btn.disabled = true
+		play_again_btn.text = "WAITING FOR OPPONENT..."
+		NetworkManager.send_rematch_vote(true)
+		return
 	_start_new_match()
 
 func _on_menu_button_pressed() -> void:
 	AudioManager.play("ui_click")
+	if _is_online():
+		NetworkManager.leave_match()
 	get_tree().change_scene_to_file("res://scenes/MainMenu.tscn")
+
+# --- Online Multiplayer Handlers ---
+
+func _update_remote_paddle_interp(dt: float) -> void:
+	var alpha := clampf(dt * 24.0, 0.0, 1.0)
+	renderer.ai_paddle_pos = renderer.ai_paddle_pos.lerp(_remote_paddle_target, alpha)
+	renderer.ai_paddle_vel = renderer.ai_paddle_vel.lerp(_remote_paddle_vel_target, alpha)
+
+func _on_online_opp_pose(local_pos: Vector3, local_vel: Vector2) -> void:
+	_remote_paddle_target = Vector3(local_pos.x, local_pos.y, 2.84)
+	_remote_paddle_vel_target = local_vel
+
+func _on_online_shot_received(shot: Dictionary) -> void:
+	if phase == Phase.MATCH_OVER:
+		return
+	_awaiting_remote_shot = false
+	_remote_shot_seq = int(shot.get("seq", _remote_shot_seq + 1))
+	_miss_sent_for_seq = -1
+	phase = Phase.PLAYING
+	prompt_lbl.visible = false
+	status_banner.visible = false
+	net_faulted = false
+
+	var s_pos: Vector3 = shot["pos"]
+	var s_vel: Vector3 = shot["vel"]
+	var s_spin: Vector2 = shot["spin"]
+	var is_smash := bool(shot.get("is_smash", false))
+	var is_spin := bool(shot.get("is_spin", false))
+	var is_serve := bool(shot.get("is_serve", false))
+
+	renderer.ai_paddle_pos = Vector3(s_pos.x, s_pos.y, 2.84)
+	_remote_paddle_target = renderer.ai_paddle_pos
+	renderer.ai_swing_flash = 1.0
+
+	if is_smash:
+		shake_amount = 4.5
+		renderer.add_sparks(s_pos, Color("#ff6b1a"), 14, 280.0)
+		renderer.add_popup(s_pos, "SMASH!", Color("#ff9f1c"))
+		AudioManager.play("smash", 0.92, 1.04, -0.5)
+	elif is_spin:
+		renderer.add_sparks(s_pos, Color("#38bdf8"), 10, 220.0)
+		AudioManager.play("paddle_hit", 1.04, 1.14)
+	else:
+		renderer.add_sparks(s_pos, Color("#60a5fa"), 8, 180.0)
+		AudioManager.play("paddle_hit", 0.92, 1.02)
+
+	ball.launch(s_pos, s_vel, s_spin, "ai", is_smash, is_spin, is_serve)
+	current_rally = int(shot.get("rally", current_rally + 1))
+	max_rally = maxi(max_rally, current_rally)
+	_update_hud()
+
+	# Fast-forward deterministic trajectory by measured transit time
+	var transit_sec := clampf(float(shot.get("transit_ms", 40)) / 1000.0, 0.0, 0.16)
+	if transit_sec > 0.001 and ball.active:
+		ball.step_fixed(transit_sec)
+
+func _send_online_miss(reason: String) -> void:
+	if _miss_sent_for_seq == _remote_shot_seq:
+		return
+	_miss_sent_for_seq = _remote_shot_seq
+	NetworkManager.send_miss_report(_remote_shot_seq, reason)
+
+func _on_online_point_over(info: Dictionary) -> void:
+	if phase == Phase.MATCH_OVER:
+		return
+	_awaiting_remote_shot = false
+	ball.active = false
+	phase = Phase.POINT_OVER
+	phase_timer = 1.15
+	prompt_lbl.visible = false
+
+	var my_seat := NetworkManager.local_seat
+	var winner_seat := int(info.get("winner_seat", 0))
+	var won := (winner_seat == my_seat)
+	player_score = int(info.get("p0_score", 0) if my_seat == 0 else info.get("p1_score", 0))
+	ai_score = int(info.get("p1_score", 0) if my_seat == 0 else info.get("p0_score", 0))
+	server = "player" if int(info.get("next_server_seat", 0)) == my_seat else "ai"
+
+	var code := str(info.get("code", "POINT"))
+	status_banner.text = _format_online_point_banner(code, won)
+	status_banner.modulate = Color("#4ade80") if won else Color("#f87171")
+	status_banner.visible = true
+	AudioManager.play("score_win" if won else "score_lose")
+	_update_hud()
+
+func _format_online_point_banner(code: String, won: bool) -> String:
+	match code:
+		"ACE":
+			return "ACE!" if won else "ACED!"
+		"WINNER":
+			return "WINNER!" if won else "MISSED!"
+		"DOUBLE_BOUNCE":
+			return "POINT!" if won else "DOUBLE BOUNCE"
+		"NET_FAULT":
+			return "OPPONENT NET!" if won else "NET FAULT!"
+		"FAULT":
+			return "OPPONENT FAULT!" if won else "FAULT!"
+		"NET":
+			return "OPPONENT NET!" if won else "NET!"
+		"OUT":
+			return "OPPONENT OUT!" if won else "OUT!"
+		"MISSED":
+			return "WINNER!" if won else "MISSED!"
+	return "POINT!" if won else "POINT LOST"
+
+func _on_online_match_over(info: Dictionary) -> void:
+	_awaiting_remote_shot = false
+	ball.active = false
+	phase = Phase.MATCH_OVER
+	paused = false
+	pause_overlay.visible = false
+	status_banner.visible = false
+	prompt_lbl.visible = false
+	net_notice_lbl.visible = false
+	match_over_overlay.visible = true
+
+	var my_seat := NetworkManager.local_seat
+	var won := (int(info.get("winner_seat", 0)) == my_seat)
+	player_score = int(info.get("p0_score", 0) if my_seat == 0 else info.get("p1_score", 0))
+	ai_score = int(info.get("p1_score", 0) if my_seat == 0 else info.get("p0_score", 0))
+	_update_hud()
+
+	GameState.online_matches += 1
+	if won:
+		GameState.online_wins += 1
+		AudioManager.play("match_win")
+	GameState.save_stats()
+
+	var code := str(info.get("code", ""))
+	if won:
+		match_title_lbl.text = "OPPONENT FORFEITED!" if code == "FORFEIT" else "YOU WIN!"
+		match_title_lbl.modulate = Color("#4ade80")
+	else:
+		match_title_lbl.text = "DEFEAT"
+		match_title_lbl.modulate = Color("#f87171")
+
+	match_stats_lbl.text = "Final Score: %d - %d\nOpponent: %s\nMax Rally: %d\nSmashes Hit: %d" % [
+		player_score, ai_score, NetworkManager.opponent_name, max_rally, smashes_hit
+	]
+
+	_rematch_voted = false
+	if _opponent_left_room or code == "FORFEIT":
+		play_again_btn.disabled = true
+		play_again_btn.text = "OPPONENT LEFT"
+	else:
+		play_again_btn.disabled = false
+		play_again_btn.text = "REMATCH"
+
+func _on_online_opp_disconnected(grace_sec: int) -> void:
+	_net_notice_timer = 0.0
+	net_notice_lbl.text = "%s DISCONNECTED — WAITING %ds FOR RECONNECT..." % [NetworkManager.opponent_name.to_upper(), grace_sec]
+	net_notice_lbl.modulate = Color("#fde047")
+	net_notice_lbl.visible = true
+
+func _on_online_opp_reconnected() -> void:
+	_net_notice_timer = 2.5
+	net_notice_lbl.text = "%s RECONNECTED!" % NetworkManager.opponent_name.to_upper()
+	net_notice_lbl.modulate = Color("#4ade80")
+	net_notice_lbl.visible = true
+
+func _on_online_opp_left() -> void:
+	_opponent_left_room = true
+	if phase == Phase.MATCH_OVER:
+		play_again_btn.disabled = true
+		play_again_btn.text = "OPPONENT LEFT"
+
+func _on_online_rematch_status(p0_ready: bool, p1_ready: bool) -> void:
+	var my_seat := NetworkManager.local_seat
+	var opp_ready := p1_ready if my_seat == 0 else p0_ready
+	if opp_ready and not _rematch_voted:
+		play_again_btn.text = "REMATCH (OPP READY!)"
+
+func _on_online_rematch_started(new_server_seat: int) -> void:
+	NetworkManager.initial_scores.assign([0, 0])
+	NetworkManager.initial_server_seat = new_server_seat
+	_start_new_match()
+
+func _on_online_ping_updated(ms: int) -> void:
+	if _is_online():
+		mode_badge_lbl.text = "ONLINE 1V1  •  %dms" % ms
+
+func _on_online_match_reconnected(_info: Dictionary) -> void:
+	net_notice_lbl.visible = false
+	_start_new_match()
+
+func _on_online_error(code: String, msg: String) -> void:
+	if code == "RECONNECTING":
+		net_notice_lbl.text = msg
+		net_notice_lbl.modulate = Color("#fde047")
+		net_notice_lbl.visible = true
+
+func _on_online_connection_closed(reason: String) -> void:
+	if phase == Phase.MATCH_OVER:
+		_opponent_left_room = true
+		play_again_btn.disabled = true
+		play_again_btn.text = "DISCONNECTED"
+		return
+	phase = Phase.MATCH_OVER
+	paused = false
+	pause_overlay.visible = false
+	prompt_lbl.visible = false
+	status_banner.visible = false
+	net_notice_lbl.visible = false
+	match_over_overlay.visible = true
+	match_title_lbl.text = "CONNECTION LOST"
+	match_title_lbl.modulate = Color("#f87171")
+	match_stats_lbl.text = reason + "\nFinal Score: %d - %d" % [player_score, ai_score]
+	play_again_btn.disabled = true
+	play_again_btn.text = "OFFLINE"

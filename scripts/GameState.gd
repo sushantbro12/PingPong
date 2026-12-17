@@ -1,7 +1,7 @@
 extends Node
 
 enum Difficulty { ROOKIE, PRO, LEGEND }
-enum GameMode { CLASSIC, ARCADE_RALLY }
+enum GameMode { CLASSIC, ARCADE_RALLY, ONLINE_1V1 }
 
 var difficulty: Difficulty = Difficulty.PRO
 var game_mode: GameMode = GameMode.CLASSIC
@@ -16,17 +16,27 @@ var paddle_themes: Array[Dictionary] = [
 ]
 var selected_paddle_idx: int = 0
 
-# Persistent stats
+# Persistent stats & online profile
 var best_arcade_rally: int = 0
 var total_wins: int = 0
+var online_wins: int = 0
+var online_matches: int = 0
+var nickname: String = "Player"
+var relay_server_url: String = "ws://127.0.0.1:8080"
+var direct_host_port: int = 8765
+var direct_join_addr: String = ""
 
 const SAVE_PATH := "user://spinmaster_save.cfg"
 
 func _ready() -> void:
+	nickname = "Player%03d" % (randi() % 900 + 100)
 	load_stats()
 
 func get_paddle_theme() -> Dictionary:
-	return paddle_themes[clampi(selected_paddle_idx, 0, paddle_themes.size() - 1)]
+	return get_paddle_theme_by_idx(selected_paddle_idx)
+
+func get_paddle_theme_by_idx(idx: int) -> Dictionary:
+	return paddle_themes[clampi(idx, 0, paddle_themes.size() - 1)]
 
 func get_difficulty_name() -> String:
 	match difficulty:
@@ -39,8 +49,14 @@ func save_stats() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("stats", "best_arcade_rally", best_arcade_rally)
 	cfg.set_value("stats", "total_wins", total_wins)
+	cfg.set_value("stats", "online_wins", online_wins)
+	cfg.set_value("stats", "online_matches", online_matches)
 	cfg.set_value("prefs", "selected_paddle_idx", selected_paddle_idx)
 	cfg.set_value("prefs", "sound_enabled", sound_enabled)
+	cfg.set_value("online", "nickname", nickname)
+	cfg.set_value("online", "relay_server_url", relay_server_url)
+	cfg.set_value("online", "direct_host_port", direct_host_port)
+	cfg.set_value("online", "direct_join_addr", direct_join_addr)
 	cfg.save(SAVE_PATH)
 
 func load_stats() -> void:
@@ -48,5 +64,13 @@ func load_stats() -> void:
 	if cfg.load(SAVE_PATH) == OK:
 		best_arcade_rally = int(cfg.get_value("stats", "best_arcade_rally", 0))
 		total_wins = int(cfg.get_value("stats", "total_wins", 0))
+		online_wins = int(cfg.get_value("stats", "online_wins", 0))
+		online_matches = int(cfg.get_value("stats", "online_matches", 0))
 		selected_paddle_idx = int(cfg.get_value("prefs", "selected_paddle_idx", 0))
 		sound_enabled = bool(cfg.get_value("prefs", "sound_enabled", true))
+		var saved_nick := str(cfg.get_value("online", "nickname", "")).strip_edges()
+		if not saved_nick.is_empty():
+			nickname = saved_nick.substr(0, 14)
+		relay_server_url = str(cfg.get_value("online", "relay_server_url", relay_server_url))
+		direct_host_port = clampi(int(cfg.get_value("online", "direct_host_port", 8765)), 1024, 65535)
+		direct_join_addr = str(cfg.get_value("online", "direct_join_addr", ""))

@@ -22,11 +22,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Cache Godot ${{ env.GODOT_VERSION }}-${{ env.GODOT_STATUS }} binary
         id: cache-godot
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.local/godot-bin
           key: godot-${{ env.GODOT_VERSION }}-${{ env.GODOT_STATUS }}-linux-bin-v1
@@ -75,11 +75,11 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Cache Godot binary
         id: cache-godot-bin
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.local/godot-bin
           key: godot-${{ env.GODOT_VERSION }}-${{ env.GODOT_STATUS }}-linux-bin-v1
@@ -98,7 +98,7 @@ jobs:
 
       - name: Cache Godot export templates
         id: cache-templates
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.local/share/godot/export_templates
           key: godot-${{ env.GODOT_VERSION }}-${{ env.GODOT_STATUS }}-templates-v1
@@ -141,7 +141,7 @@ jobs:
           ls -lh "dist/${{ matrix.artifact_name }}.zip"
 
       - name: Upload ${{ matrix.target }} build artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact_name }}
           path: dist/${{ matrix.artifact_name }}.zip
@@ -154,7 +154,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Download all build artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
@@ -166,10 +166,12 @@ jobs:
           ls -lh dist/
           TAG="build-${GITHUB_RUN_NUMBER}"
           SHORT_SHA="${GITHUB_SHA:0:7}"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/*.zip --clobber
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.zip --clobber --repo "$GITHUB_REPOSITORY"
           else
             gh release create "$TAG" dist/*.zip \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
               --title "SpinMaster Ping Pong (${TAG})" \
               --notes "Automated CI/CD build for Linux, Windows, and macOS from commit \`${SHORT_SHA}\` on \`main\`." \
               --latest

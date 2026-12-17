@@ -1,0 +1,215 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/MainMenu.gd" id="1_menu"]
+[ext_resource type="Script" path="res://scripts/MenuBackdrop.gd" id="2_bg"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_card"]
+bg_color = Color(0.05, 0.1, 0.21, 0.9)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.24, 0.65, 1, 0.7)
+corner_radius_top_left = 18
+corner_radius_top_right = 18
+corner_radius_bottom_right = 18
+corner_radius_bottom_left = 18
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn"]
+bg_color = Color(0.14, 0.42, 0.85, 1)
+border_width_bottom = 3
+border_color = Color(0.07, 0.22, 0.52, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_play"]
+bg_color = Color(0.95, 0.55, 0.08, 1)
+border_width_bottom = 4
+border_color = Color(0.68, 0.32, 0.02, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[node name="MainMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_menu")
+
+[node name="Backdrop" type="Node2D" parent="."]
+script = ExtResource("2_bg")
+
+[node name="TopRight" type="Control" parent="."]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -130.0
+offset_top = 20.0
+offset_right = -24.0
+offset_bottom = 64.0
+grow_horizontal = 0
+
+[node name="SoundButton" type="Button" parent="TopRight"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn")
+theme_override_font_sizes/font_size = 15
+text = "SFX: ON"
+
+[node name="TitleBox" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -360.0
+offset_top = 38.0
+offset_right = 360.0
+offset_bottom = 148.0
+grow_horizontal = 2
+theme_override_constants/separation = 6
+
+[node name="Title" type="Label" parent="TitleBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.98, 0.9, 1)
+theme_override_colors/font_shadow_color = Color(0.05, 0.2, 0.55, 0.95)
+theme_override_constants/shadow_offset_x = 3
+theme_override_constants/shadow_offset_y = 4
+theme_override_font_sizes/font_size = 54
+text = "SPINMASTER PING PONG"
+horizontal_alignment = 1
+
+[node name="Subtitle" type="Label" parent="TitleBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.45, 0.85, 1, 1)
+theme_override_font_sizes/font_size = 17
+text = "ARCADE 2.5D TABLE TENNIS"
+horizontal_alignment = 1
+
+[node name="CenterCard" type="Panel" parent="."]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -270.0
+offset_top = -175.0
+offset_right = 270.0
+offset_bottom = 245.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_card")
+
+[node name="VBox" type="VBoxContainer" parent="CenterCard"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 30.0
+offset_top = 28.0
+offset_right = -30.0
+offset_bottom = -26.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 16
+
+[node name="ModeRow" type="HBoxContainer" parent="CenterCard/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="CenterCard/VBox/ModeRow"]
+custom_minimum_size = Vector2(140, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 0.88, 1, 1)
+theme_override_font_sizes/font_size = 17
+text = "GAME MODE"
+
+[node name="ModeButton" type="Button" parent="CenterCard/VBox/ModeRow"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn")
+theme_override_font_sizes/font_size = 16
+text = "CLASSIC MATCH (TO 11)"
+
+[node name="DiffRow" type="HBoxContainer" parent="CenterCard/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="CenterCard/VBox/DiffRow"]
+custom_minimum_size = Vector2(140, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 0.88, 1, 1)
+theme_override_font_sizes/font_size = 17
+text = "DIFFICULTY"
+
+[node name="DiffButton" type="Button" parent="CenterCard/VBox/DiffRow"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn")
+theme_override_font_sizes/font_size = 16
+text = "PRO"
+
+[node name="PaddleRow" type="HBoxContainer" parent="CenterCard/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="CenterCard/VBox/PaddleRow"]
+custom_minimum_size = Vector2(140, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 0.88, 1, 1)
+theme_override_font_sizes/font_size = 17
+text = "PADDLE"
+
+[node name="Swatch" type="ColorRect" parent="CenterCard/VBox/PaddleRow"]
+custom_minimum_size = Vector2(36, 44)
+layout_mode = 2
+color = Color(0.9, 0.18, 0.18, 1)
+
+[node name="PaddleButton" type="Button" parent="CenterCard/VBox/PaddleRow"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn")
+theme_override_font_sizes/font_size = 16
+text = "Crimson Pro"
+
+[node name="StatsLabel" type="Label" parent="CenterCard/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.99, 0.84, 0.3, 1)
+theme_override_font_sizes/font_size = 15
+text = "Matches Won: 0   •   Best Arcade Score: 0"
+horizontal_alignment = 1
+
+[node name="TipsLabel" type="Label" parent="CenterCard/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.78, 0.92, 1)
+theme_override_font_sizes/font_size = 14
+text = "Mouse: Move & Aim  •  Fast Swing: SMASH!  •  Side Swipe: CURVE SPIN!"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="PlayButton" type="Button" parent="CenterCard/VBox"]
+custom_minimum_size = Vector2(0, 58)
+layout_mode = 2
+theme_override_styles/normal = SubResource("StyleBoxFlat_play")
+theme_override_font_sizes/font_size = 24
+text = "PLAY NOW"
+
+[connection signal="pressed" from="TopRight/SoundButton" to="." method="_on_sound_button_pressed"]
+[connection signal="pressed" from="CenterCard/VBox/ModeRow/ModeButton" to="." method="_on_mode_button_pressed"]
+[connection signal="pressed" from="CenterCard/VBox/DiffRow/DiffButton" to="." method="_on_diff_button_pressed"]
+[connection signal="pressed" from="CenterCard/VBox/PaddleRow/PaddleButton" to="." method="_on_paddle_button_pressed"]
+[connection signal="pressed" from="CenterCard/VBox/PlayButton" to="." method="_on_play_button_pressed"]

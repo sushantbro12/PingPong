@@ -1,0 +1,342 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/GameArena.gd" id="1_arena"]
+[ext_resource type="Script" path="res://scripts/ArenaRenderer.gd" id="2_rend"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
+bg_color = Color(0.06, 0.11, 0.22, 0.92)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.22, 0.62, 1.0, 0.75)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn"]
+bg_color = Color(0.14, 0.42, 0.85, 1)
+border_width_bottom = 3
+border_color = Color(0.07, 0.22, 0.52, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[node name="GameArena" type="Node2D"]
+script = ExtResource("1_arena")
+
+[node name="ArenaRenderer" type="Node2D" parent="."]
+script = ExtResource("2_rend")
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="TopBar" type="Control" parent="HUD"]
+layout_mode = 3
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 78.0
+grow_horizontal = 2
+mouse_filter = 2
+
+[node name="PlayerBox" type="Panel" parent="HUD/TopBar"]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 12.0
+offset_right = 250.0
+offset_bottom = 68.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="NameLabel" type="Label" parent="HUD/TopBar/PlayerBox"]
+layout_mode = 0
+offset_left = 16.0
+offset_top = 8.0
+offset_right = 120.0
+offset_bottom = 32.0
+theme_override_colors/font_color = Color(0.58, 0.8, 1, 1)
+theme_override_font_sizes/font_size = 15
+text = "YOU"
+
+[node name="ServeDot" type="ColorRect" parent="HUD/TopBar/PlayerBox"]
+layout_mode = 0
+offset_left = 16.0
+offset_top = 36.0
+offset_right = 68.0
+offset_bottom = 44.0
+color = Color(0.99, 0.82, 0.2, 1)
+
+[node name="ScoreLabel" type="Label" parent="HUD/TopBar/PlayerBox"]
+layout_mode = 0
+offset_left = 132.0
+offset_top = 4.0
+offset_right = 212.0
+offset_bottom = 52.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 34
+text = "0"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="CenterBox" type="Panel" parent="HUD/TopBar"]
+layout_mode = 0
+offset_left = 470.0
+offset_top = 10.0
+offset_right = 810.0
+offset_bottom = 68.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="ModeBadge" type="Label" parent="HUD/TopBar/CenterBox"]
+layout_mode = 0
+offset_left = 10.0
+offset_top = 6.0
+offset_right = 330.0
+offset_bottom = 30.0
+theme_override_colors/font_color = Color(0.99, 0.82, 0.28, 1)
+theme_override_font_sizes/font_size = 14
+text = "CLASSIC TO 11 • PRO"
+horizontal_alignment = 1
+
+[node name="RallyLabel" type="Label" parent="HUD/TopBar/CenterBox"]
+layout_mode = 0
+offset_left = 10.0
+offset_top = 28.0
+offset_right = 330.0
+offset_bottom = 54.0
+theme_override_colors/font_color = Color(0.85, 0.92, 1, 1)
+theme_override_font_sizes/font_size = 18
+text = "RALLY: 0"
+horizontal_alignment = 1
+
+[node name="AIBox" type="Panel" parent="HUD/TopBar"]
+layout_mode = 0
+offset_left = 1030.0
+offset_top = 12.0
+offset_right = 1256.0
+offset_bottom = 68.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="NameLabel" type="Label" parent="HUD/TopBar/AIBox"]
+layout_mode = 0
+offset_left = 106.0
+offset_top = 8.0
+offset_right = 210.0
+offset_bottom = 32.0
+theme_override_colors/font_color = Color(1, 0.55, 0.55, 1)
+theme_override_font_sizes/font_size = 15
+text = "OPPONENT"
+horizontal_alignment = 2
+
+[node name="ServeDot" type="ColorRect" parent="HUD/TopBar/AIBox"]
+layout_mode = 0
+offset_left = 158.0
+offset_top = 36.0
+offset_right = 210.0
+offset_bottom = 44.0
+color = Color(0.99, 0.82, 0.2, 1)
+
+[node name="ScoreLabel" type="Label" parent="HUD/TopBar/AIBox"]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 4.0
+offset_right = 100.0
+offset_bottom = 52.0
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 34
+text = "0"
+vertical_alignment = 1
+
+[node name="SoundButton" type="Button" parent="HUD/TopBar"]
+layout_mode = 0
+offset_left = 830.0
+offset_top = 18.0
+offset_right = 924.0
+offset_bottom = 58.0
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn")
+theme_override_font_sizes/font_size = 14
+text = "SFX: ON"
+
+[node name="PauseButton" type="Button" parent="HUD/TopBar"]
+layout_mode = 0
+offset_left = 934.0
+offset_top = 18.0
+offset_right = 1014.0
+offset_bottom = 58.0
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn")
+theme_override_font_sizes/font_size = 14
+text = "PAUSE"
+
+[node name="PromptLabel" type="Label" parent="HUD"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -260.0
+offset_top = 155.0
+offset_right = 260.0
+offset_bottom = 195.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_color = Color(1, 0.94, 0.55, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.85)
+theme_override_constants/shadow_offset_x = 2
+theme_override_constants/shadow_offset_y = 2
+theme_override_font_sizes/font_size = 22
+text = "CLICK OR PRESS SPACE TO SERVE"
+horizontal_alignment = 1
+
+[node name="StatusBanner" type="Label" parent="HUD"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -280.0
+offset_top = -120.0
+offset_right = 280.0
+offset_bottom = -50.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.9)
+theme_override_constants/shadow_offset_x = 3
+theme_override_constants/shadow_offset_y = 3
+theme_override_font_sizes/font_size = 44
+text = "POINT!"
+horizontal_alignment = 1
+
+[node name="PauseOverlay" type="ColorRect" parent="HUD"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.04, 0.1, 0.72)
+
+[node name="Panel" type="Panel" parent="HUD/PauseOverlay"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -180.0
+offset_top = -140.0
+offset_right = 180.0
+offset_bottom = 140.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="VBox" type="VBoxContainer" parent="HUD/PauseOverlay/Panel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 28.0
+offset_top = 24.0
+offset_right = -28.0
+offset_bottom = -24.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 16
+
+[node name="Title" type="Label" parent="HUD/PauseOverlay/Panel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+text = "PAUSED"
+horizontal_alignment = 1
+
+[node name="ResumeBtn" type="Button" parent="HUD/PauseOverlay/Panel/VBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn")
+theme_override_font_sizes/font_size = 18
+text = "RESUME"
+
+[node name="RestartBtn" type="Button" parent="HUD/PauseOverlay/Panel/VBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn")
+theme_override_font_sizes/font_size = 18
+text = "RESTART"
+
+[node name="MenuBtn" type="Button" parent="HUD/PauseOverlay/Panel/VBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn")
+theme_override_font_sizes/font_size = 18
+text = "MAIN MENU"
+
+[node name="MatchOverOverlay" type="ColorRect" parent="HUD"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.04, 0.1, 0.78)
+
+[node name="Panel" type="Panel" parent="HUD/MatchOverOverlay"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -210.0
+offset_top = -175.0
+offset_right = 210.0
+offset_bottom = 175.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="VBox" type="VBoxContainer" parent="HUD/MatchOverOverlay/Panel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 28.0
+offset_top = 24.0
+offset_right = -28.0
+offset_bottom = -24.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 14
+
+[node name="TitleLabel" type="Label" parent="HUD/MatchOverOverlay/Panel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 34
+text = "YOU WIN!"
+horizontal_alignment = 1
+
+[node name="StatsLabel" type="Label" parent="HUD/MatchOverOverlay/Panel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.92, 1, 1)
+theme_override_font_sizes/font_size = 18
+text = "Final Score: 11 - 7"
+horizontal_alignment = 1
+
+[node name="PlayAgainBtn" type="Button" parent="HUD/MatchOverOverlay/Panel/VBox"]
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn")
+theme_override_font_sizes/font_size = 18
+text = "PLAY AGAIN"
+
+[node name="MenuBtn" type="Button" parent="HUD/MatchOverOverlay/Panel/VBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn")
+theme_override_font_sizes/font_size = 18
+text = "MAIN MENU"
+
+[connection signal="pressed" from="HUD/TopBar/SoundButton" to="." method="_on_sound_button_pressed"]
+[connection signal="pressed" from="HUD/TopBar/PauseButton" to="." method="_on_resume_button_pressed"]
+[connection signal="pressed" from="HUD/PauseOverlay/Panel/VBox/ResumeBtn" to="." method="_on_resume_button_pressed"]
+[connection signal="pressed" from="HUD/PauseOverlay/Panel/VBox/RestartBtn" to="." method="_on_restart_button_pressed"]
+[connection signal="pressed" from="HUD/PauseOverlay/Panel/VBox/MenuBtn" to="." method="_on_menu_button_pressed"]
+[connection signal="pressed" from="HUD/MatchOverOverlay/Panel/VBox/PlayAgainBtn" to="." method="_on_restart_button_pressed"]
+[connection signal="pressed" from="HUD/MatchOverOverlay/Panel/VBox/MenuBtn" to="." method="_on_menu_button_pressed"]

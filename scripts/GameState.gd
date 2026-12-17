@@ -17,14 +17,14 @@ var paddle_themes: Array[Dictionary] = [
 var selected_paddle_idx: int = 0
 
 # Persistent stats & online profile
+const DEFAULT_RELAY_URL := "ws://127.0.0.1:8080"
+
 var best_arcade_rally: int = 0
 var total_wins: int = 0
 var online_wins: int = 0
 var online_matches: int = 0
 var nickname: String = "Player"
-var relay_server_url: String = "ws://127.0.0.1:8080"
-var direct_host_port: int = 8765
-var direct_join_addr: String = ""
+var relay_server_url: String = DEFAULT_RELAY_URL
 
 const SAVE_PATH := "user://spinmaster_save.cfg"
 
@@ -55,8 +55,6 @@ func save_stats() -> void:
 	cfg.set_value("prefs", "sound_enabled", sound_enabled)
 	cfg.set_value("online", "nickname", nickname)
 	cfg.set_value("online", "relay_server_url", relay_server_url)
-	cfg.set_value("online", "direct_host_port", direct_host_port)
-	cfg.set_value("online", "direct_join_addr", direct_join_addr)
 	cfg.save(SAVE_PATH)
 
 func load_stats() -> void:
@@ -72,5 +70,3 @@ func load_stats() -> void:
 		if not saved_nick.is_empty():
 			nickname = saved_nick.substr(0, 14)
 		relay_server_url = str(cfg.get_value("online", "relay_server_url", relay_server_url))
-		direct_host_port = clampi(int(cfg.get_value("online", "direct_host_port", 8765)), 1024, 65535)
-		direct_join_addr = str(cfg.get_value("online", "direct_join_addr", ""))

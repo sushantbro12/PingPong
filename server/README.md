@@ -1,24 +1,23 @@
-# SpinMaster Ping Pong — Online Relay Server
+# SpinMaster Ping Pong — Room-Code Relay Server
 
-Headless WebSocket matchmaker & physics-referee server for Windows, macOS, and Linux clients.
+Headless WebSocket room-code relay & physics-referee server so any player on Windows, macOS, or Linux can create a room and invite a friend over the internet using only a 5-character room code.
 
-## Option 1: Run from Godot CLI (Source)
+## 1. Run Locally (Source or Exported Binary)
 ```bash
+# From source:
 godot --headless --script res://server/DedicatedServer.gd -- --port 8080
-```
 
-## Option 2: Run from an Exported Game Binary (Linux / Windows / macOS)
-Any exported desktop build also includes the dedicated relay server:
-```bash
+# Or from any exported Windows / Linux / macOS build:
 ./SpinMasterPingPong.x86_64 --headless -- --server --port 8080
 ```
 
-## Option 3: Deploy with Docker (Public Internet / `wss://`)
-```bash
-docker build -f server/Dockerfile -t spinmaster-relay .
-docker run -p 8080:8080 -e PORT=8080 spinmaster-relay
-```
-Put this behind a TLS reverse proxy (Fly.io, Railway, Render, Caddy, or Nginx) so players can connect via `wss://your-relay.example.com`.
+## 2. Expose Over the Internet (Quick Tunnel or Cloud Hosting)
+- **Quick Tunnel (zero config)**:
+  Run the server on port `8080` and run `cloudflared tunnel --url http://localhost:8080` to get a `wss://...trycloudflare.com` URL.
+- **Permanent Cloud Deploy (Docker — Fly.io / Railway / Render / VPS)**:
+  ```bash
+  docker build -f server/Dockerfile -t spinmaster-relay .
+  docker run -p 8080:8080 -e PORT=8080 spinmaster-relay
+  ```
 
-## Option 4: Direct Host / Join (No Relay Needed)
-Players can also click **ONLINE 1V1 → HOST DIRECT MATCH** inside the game. The host starts an embedded WebSocket server on port `8765` (with automatic UPnP port mapping attempt) and friends join via `HOST_IP:8765`.
+Once hosted at a `wss://...` URL, set `DEFAULT_RELAY_URL` in `scripts/GameState.gd` (or click **Server: ... (Change)** at the bottom of the Online Room screen once) so players only need to click **CREATE ROOM** or enter a **Room Code**.

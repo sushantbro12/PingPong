@@ -10,7 +10,6 @@ const POINT_PAUSE_SEC := 1.15
 const HISTORY_KEEP_SEC := 0.55
 
 var room_code: String = ""
-var is_direct_host: bool = false
 var phase: RoomPhase = RoomPhase.WAITING
 
 # Seat entries: { "client_id": int, "name": String, "paddle_idx": int, "connected": bool, "disconnect_timer": float, "token": String }
@@ -39,9 +38,8 @@ signal send_to_seat(seat: int, msg: Dictionary)
 signal broadcast(msg: Dictionary)
 signal room_finished(room_code: String)
 
-func _init(code: String, direct: bool = false) -> void:
+func _init(code: String) -> void:
 	room_code = code
-	is_direct_host = direct
 	ball = BallPhysics.new()
 	ball.bounced_table.connect(_on_ball_bounced_table)
 	ball.hit_net.connect(_on_ball_hit_net)

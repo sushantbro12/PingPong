@@ -5,7 +5,6 @@ extends RefCounted
 
 const PROTO_VERSION := 1
 const DEFAULT_RELAY_PORT := 8080
-const DEFAULT_DIRECT_PORT := 8765
 const MAX_BALL_SPEED := 24.0
 const MAX_SPIN_X := 2.5
 const MAX_SPIN_Y := 1.5
@@ -15,8 +14,6 @@ const DISCONNECT_GRACE_SEC := 10.0
 
 # Client -> Server message types
 const C_HELLO := "hello"
-const C_QUEUE_JOIN := "queue_join"
-const C_QUEUE_LEAVE := "queue_leave"
 const C_ROOM_CREATE := "room_create"
 const C_ROOM_JOIN := "room_join"
 const C_ROOM_LEAVE := "room_leave"
@@ -29,7 +26,6 @@ const C_PING := "ping"
 
 # Server -> Client message types
 const S_WELCOME := "welcome"
-const S_QUEUE_WAITING := "queue_waiting"
 const S_ROOM_CREATED := "room_created"
 const S_MATCH_START := "match_start"
 const S_OPP_POSE := "opp_pose"
@@ -93,7 +89,7 @@ static func sanitize_room_code(raw: String) -> String:
 			break
 	return out
 
-static func normalize_ws_url(raw: String, default_port: int = DEFAULT_DIRECT_PORT) -> String:
+static func normalize_ws_url(raw: String, default_port: int = DEFAULT_RELAY_PORT) -> String:
 	## Normalize user-entered IP, host:port, domain, or ws:// / wss:// URL into a valid WebSocket URL.
 	var s := raw.strip_edges()
 	if s.is_empty():

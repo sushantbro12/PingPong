@@ -28,6 +28,6 @@ func _boot() -> void:
 		quit(1)
 	)
 	root.add_child(_server)
-	var err := _server.start_server(port, false, "*")
+	var err := _server.start_server(port, "*")
 	if err != OK:
 		quit(1)

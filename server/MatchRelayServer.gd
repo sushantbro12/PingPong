@@ -1,14 +1,12 @@
 class_name MatchRelayServer
 extends Node
 
-## Multi-room WebSocket match relay & authoritative physics referee.
-## Can run embedded inside the client (direct host mode) or standalone (dedicated relay server).
+## Multi-room WebSocket room-code relay & authoritative physics referee.
 
 const CODE_ALPHABET := "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 const MAX_PACKETS_PER_PEER_TICK := 32
 
-var direct_host_mode: bool = false
-var listen_port: int = NetProtocol.DEFAULT_DIRECT_PORT
+var listen_port: int = NetProtocol.DEFAULT_RELAY_PORT
 var bind_address: String = "*"
 
 var _tcp_server: TCPServer = TCPServer.new()
@@ -19,16 +17,13 @@ var _next_client_id: int = 1
 var _clients: Dictionary = {}
 # room_code -> MatchRoom
 var _rooms: Dictionary = {}
-# Array of client_id waiting in Quick Match queue
-var _queue: Array[int] = []
 
 signal server_started(port: int)
 signal server_error(msg: String)
 
-func start_server(port: int, direct_host: bool = false, address: String = "*") -> Error:
+func start_server(port: int = NetProtocol.DEFAULT_RELAY_PORT, address: String = "*") -> Error:
 	stop_server()
 	listen_port = port
-	direct_host_mode = direct_host
 	bind_address = address
 	var err := _tcp_server.listen(listen_port, bind_address)
 	if err != OK:
@@ -46,7 +41,6 @@ func stop_server() -> void:
 			ws.close(1000, "Server stopped")
 	_clients.clear()
 	_rooms.clear()
-	_queue.clear()
 	if _tcp_server.is_listening():
 		_tcp_server.stop()
 
@@ -56,7 +50,6 @@ func _exit_tree() -> void:
 func _physics_process(delta: float) -> void:
 	if not _running:
 		return
-
 	_accept_new_connections()
 	_poll_clients()
 	_tick_rooms(delta)
@@ -68,8 +61,7 @@ func _accept_new_connections() -> void:
 			break
 		tcp.set_no_delay(true)
 		var ws := WebSocketPeer.new()
-		var err := ws.accept_stream(tcp)
-		if err != OK:
+		if ws.accept_stream(tcp) != OK:
 			continue
 		var cid := _next_client_id
 		_next_client_id += 1
@@ -110,12 +102,9 @@ func _poll_clients() -> void:
 		_on_client_disconnected(cid)
 
 func _tick_rooms(delta: float) -> void:
-	var codes := _rooms.keys()
-	for code in codes:
-		if not _rooms.has(code):
-			continue
-		var room: MatchRoom = _rooms[code]
-		room.tick(delta)
+	for code in _rooms.keys():
+		if _rooms.has(code):
+			(_rooms[code] as MatchRoom).tick(delta)
 
 func _send_client(cid: int, msg: Dictionary) -> void:
 	if not _clients.has(cid):
@@ -147,20 +136,15 @@ func _handle_client_msg(cid: int, msg: Dictionary) -> void:
 		client["paddle_idx"] = clampi(int(msg.get("paddle_idx", 0)), 0, 3)
 
 		var reconnect_tok := str(msg.get("token", ""))
-		if not reconnect_tok.is_empty():
-			if _try_reconnect(cid, reconnect_tok):
-				return
+		if not reconnect_tok.is_empty() and _try_reconnect(cid, reconnect_tok):
+			return
 
 		_send_client(cid, {
 			"t": NetProtocol.S_WELCOME,
 			"v": NetProtocol.PROTO_VERSION,
 			"client_id": cid,
-			"token": client["token"],
-			"mode": "direct_host" if direct_host_mode else "relay"
+			"token": client["token"]
 		})
-
-		if direct_host_mode:
-			_handle_direct_host_join(cid)
 		return
 
 	if not bool(client["hello_done"]):
@@ -176,27 +160,14 @@ func _handle_client_msg(cid: int, msg: Dictionary) -> void:
 				"ts": ts,
 				"server_ms": Time.get_ticks_msec()
 			})
-		NetProtocol.C_QUEUE_JOIN:
-			if direct_host_mode:
-				return
-			_leave_current_room_or_queue(cid)
-			_queue.append(cid)
-			_send_client(cid, {"t": NetProtocol.S_QUEUE_WAITING, "position": _queue.size()})
-			_try_matchmake_queue()
-		NetProtocol.C_QUEUE_LEAVE:
-			_queue.erase(cid)
 		NetProtocol.C_ROOM_CREATE:
-			if direct_host_mode:
-				return
-			_leave_current_room_or_queue(cid)
+			_leave_current_room(cid)
 			var code := _generate_room_code()
-			var room := _create_room(code, false)
+			var room := _create_room(code)
 			room.add_player(cid, client["name"], client["paddle_idx"], client["token"])
 			client["room_code"] = code
 			_send_client(cid, {"t": NetProtocol.S_ROOM_CREATED, "code": code})
 		NetProtocol.C_ROOM_JOIN:
-			if direct_host_mode:
-				return
 			var code := NetProtocol.sanitize_room_code(str(msg.get("code", "")))
 			if code.is_empty() or not _rooms.has(code):
 				_send_error(cid, "NO_ROOM", "Room '%s' not found" % code)
@@ -205,18 +176,17 @@ func _handle_client_msg(cid: int, msg: Dictionary) -> void:
 			if room.is_full():
 				_send_error(cid, "ROOM_FULL", "Room '%s' is already full" % code)
 				return
-			_leave_current_room_or_queue(cid)
+			_leave_current_room(cid)
 			room.add_player(cid, client["name"], client["paddle_idx"], client["token"])
 			client["room_code"] = code
 			if room.is_full():
 				room.start_match()
 		NetProtocol.C_ROOM_LEAVE:
-			_leave_current_room_or_queue(cid)
+			_leave_current_room(cid)
 		NetProtocol.C_POSE:
 			var room := _get_client_room(cid)
 			if room != null:
-				var seat := room.find_seat_by_client(cid)
-				room.handle_pose(seat, msg)
+				room.handle_pose(room.find_seat_by_client(cid), msg)
 		NetProtocol.C_SHOT:
 			var room := _get_client_room(cid)
 			if room != null:
@@ -239,54 +209,12 @@ func _handle_client_msg(cid: int, msg: Dictionary) -> void:
 			if room != null:
 				room.handle_rematch_vote(room.find_seat_by_client(cid), bool(msg.get("accept", true)))
 
-func _handle_direct_host_join(cid: int) -> void:
-	var client: Dictionary = _clients[cid]
-	const DIRECT_CODE := "DIRECT"
-	var room: MatchRoom
-	if not _rooms.has(DIRECT_CODE):
-		room = _create_room(DIRECT_CODE, true)
-	else:
-		room = _rooms[DIRECT_CODE]
-
-	if room.is_full():
-		_send_error(cid, "ROOM_FULL", "Direct match already has 2 players")
-		return
-
-	room.add_player(cid, client["name"], client["paddle_idx"], client["token"])
-	client["room_code"] = DIRECT_CODE
-	if room.seat_count() == 1:
-		_send_client(cid, {"t": NetProtocol.S_ROOM_CREATED, "code": DIRECT_CODE})
-	elif room.is_full():
-		room.start_match()
-
-func _try_matchmake_queue() -> void:
-	while _queue.size() >= 2:
-		var cid0: int = _queue.pop_front()
-		var cid1: int = _queue.pop_front()
-		if not _clients.has(cid0):
-			if _clients.has(cid1):
-				_queue.push_front(cid1)
-			continue
-		if not _clients.has(cid1):
-			_queue.push_front(cid0)
-			continue
-		var code := _generate_room_code()
-		var room := _create_room(code, false)
-		var c0: Dictionary = _clients[cid0]
-		var c1: Dictionary = _clients[cid1]
-		room.add_player(cid0, c0["name"], c0["paddle_idx"], c0["token"])
-		room.add_player(cid1, c1["name"], c1["paddle_idx"], c1["token"])
-		c0["room_code"] = code
-		c1["room_code"] = code
-		room.start_match()
-
-func _create_room(code: String, direct: bool) -> MatchRoom:
-	var room := MatchRoom.new(code, direct)
+func _create_room(code: String) -> MatchRoom:
+	var room := MatchRoom.new(code)
 	room.send_to_seat.connect(func(seat: int, payload: Dictionary) -> void:
 		if seat < 0 or seat > 1 or room.seats[seat].is_empty():
 			return
-		var target_cid := int(room.seats[seat]["client_id"])
-		_send_client(target_cid, payload)
+		_send_client(int(room.seats[seat]["client_id"]), payload)
 	)
 	room.broadcast.connect(func(payload: Dictionary) -> void:
 		for i in range(2):
@@ -316,8 +244,7 @@ func _get_client_room(cid: int) -> MatchRoom:
 		return null
 	return _rooms[code]
 
-func _leave_current_room_or_queue(cid: int) -> void:
-	_queue.erase(cid)
+func _leave_current_room(cid: int) -> void:
 	var room := _get_client_room(cid)
 	if room == null:
 		return
@@ -347,15 +274,13 @@ func _try_reconnect(cid: int, token: String) -> bool:
 				"t": NetProtocol.S_WELCOME,
 				"v": NetProtocol.PROTO_VERSION,
 				"client_id": cid,
-				"token": token,
-				"mode": "direct_host" if direct_host_mode else "relay"
+				"token": token
 			})
 			room.mark_reconnected(seat, cid)
 			return true
 	return false
 
 func _on_client_disconnected(cid: int) -> void:
-	_queue.erase(cid)
 	var room := _get_client_room(cid)
 	if room != null:
 		var seat := room.find_seat_by_client(cid)

@@ -93,11 +93,11 @@ func _run_tests() -> void:
 	lobby.queue_free()
 	await process_frame
 
-	# 4. End-to-end Relay Server Room, Rally, Scoring, and Forfeit test
+	# 4. End-to-end Relay Server Room, Rally, Scoring, Forfeit, and Rematch test
 	var relay := MatchRelayServer.new()
 	root.add_child(relay)
 	var relay_port := 18871
-	if relay.start_server(relay_port, false, "127.0.0.1") != OK:
+	if relay.start_server(relay_port, "127.0.0.1") != OK:
 		_fail("Failed to start test relay server")
 		return
 
@@ -231,64 +231,11 @@ func _run_tests() -> void:
 
 	c0.close()
 	c1.close()
-
-	# 5. Quick Match queue + Direct Host test
-	var q0 := WebSocketPeer.new()
-	var q1 := WebSocketPeer.new()
-	q0.connect_to_url("ws://127.0.0.1:%d" % relay_port)
-	q1.connect_to_url("ws://127.0.0.1:%d" % relay_port)
-	var qpeers: Array[WebSocketPeer] = [q0, q1]
-	await _wait_until(relay, qpeers, 120, func(_m: Array) -> bool:
-		return q0.get_ready_state() == WebSocketPeer.STATE_OPEN and q1.get_ready_state() == WebSocketPeer.STATE_OPEN
-	)
-	q0.send_text(NetProtocol.encode({"t": NetProtocol.C_HELLO, "v": NetProtocol.PROTO_VERSION, "name": "Q1", "paddle_idx": 1}))
-	q1.send_text(NetProtocol.encode({"t": NetProtocol.C_HELLO, "v": NetProtocol.PROTO_VERSION, "name": "Q2", "paddle_idx": 3}))
-	await _pump(relay, qpeers, 6)
-	q0.send_text(NetProtocol.encode({"t": NetProtocol.C_QUEUE_JOIN}))
-	q1.send_text(NetProtocol.encode({"t": NetProtocol.C_QUEUE_JOIN}))
-	var q_start := await _wait_until(relay, qpeers, 60, func(col: Array) -> bool:
-		return not _find_msg(col[0], NetProtocol.S_MATCH_START).is_empty() and not _find_msg(col[1], NetProtocol.S_MATCH_START).is_empty()
-	)
-	if _find_msg(q_start[0], NetProtocol.S_MATCH_START).is_empty():
-		_fail("Quick Match queue failed to match two players")
-		return
-
-	q0.close()
-	q1.close()
 	relay.stop_server()
 	relay.queue_free()
-
-	# Direct Host auto-room check
-	var direct := MatchRelayServer.new()
-	root.add_child(direct)
-	var direct_port := 18872
-	if direct.start_server(direct_port, true, "127.0.0.1") != OK:
-		_fail("Failed to start direct host test server")
-		return
-	var d0 := WebSocketPeer.new()
-	var d1 := WebSocketPeer.new()
-	d0.connect_to_url("ws://127.0.0.1:%d" % direct_port)
-	d1.connect_to_url("ws://127.0.0.1:%d" % direct_port)
-	var dpeers: Array[WebSocketPeer] = [d0, d1]
-	await _wait_until(direct, dpeers, 120, func(_m: Array) -> bool:
-		return d0.get_ready_state() == WebSocketPeer.STATE_OPEN and d1.get_ready_state() == WebSocketPeer.STATE_OPEN
-	)
-	d0.send_text(NetProtocol.encode({"t": NetProtocol.C_HELLO, "v": NetProtocol.PROTO_VERSION, "name": "Host", "paddle_idx": 0}))
-	d1.send_text(NetProtocol.encode({"t": NetProtocol.C_HELLO, "v": NetProtocol.PROTO_VERSION, "name": "Guest", "paddle_idx": 1}))
-	var d_start := await _wait_until(direct, dpeers, 60, func(col: Array) -> bool:
-		return not _find_msg(col[0], NetProtocol.S_MATCH_START).is_empty() and not _find_msg(col[1], NetProtocol.S_MATCH_START).is_empty()
-	)
-	if _find_msg(d_start[0], NetProtocol.S_MATCH_START).is_empty() or _find_msg(d_start[1], NetProtocol.S_MATCH_START).is_empty():
-		_fail("Direct host mode failed to auto-match Host and Guest")
-		return
-
-	d0.close()
-	d1.close()
-	direct.stop_server()
-	direct.queue_free()
 	await process_frame
 
-	# 6. GameArena in ONLINE_1V1 mode (mirrored Seat 1) + NetworkManager integration check
+	# 5. GameArena in ONLINE_1V1 mode (mirrored Seat 1) + NetworkManager integration check
 	var net_mgr := get_root().get_node_or_null("NetworkManager")
 	var gs := get_root().get_node_or_null("GameState")
 	if net_mgr == null or gs == null:

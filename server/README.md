@@ -1,7 +1,7 @@
 # SpinMaster Ping Pong — Easy Online Server Setup Guide
 
-Run the headless WebSocket room-code relay & physics-referee server so you and a friend anywhere over the internet (Windows, macOS, or Linux) can play 1v1 using a 5-character room code.
-
+Run the headless WebSocket room-code relay & physics-referee server so you and a friend anywhere over the internet (Windows, macOS, or Linux) can play 1v1 using a 5-character room code. 
+ 
 ---
 
 ## Option A: Fastest Setup (1 Command, Zero Port Forwarding)

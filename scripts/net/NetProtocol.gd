@@ -94,19 +94,36 @@ static func normalize_ws_url(raw: String, default_port: int = DEFAULT_RELAY_PORT
 	var s := raw.strip_edges()
 	if s.is_empty():
 		return ""
-	if s.begins_with("ws://") or s.begins_with("wss://"):
-		return s
-	if s.begins_with("http://"):
-		return "ws://" + s.substr(7)
-	if s.begins_with("https://"):
-		return "wss://" + s.substr(8)
+	var scheme := ""
+	var rest := s
+	if s.begins_with("ws://"):
+		scheme = "ws://"
+		rest = s.substr(5)
+	elif s.begins_with("wss://"):
+		scheme = "wss://"
+		rest = s.substr(6)
+	elif s.begins_with("http://"):
+		scheme = "ws://"
+		rest = s.substr(7)
+	elif s.begins_with("https://"):
+		scheme = "wss://"
+		rest = s.substr(8)
 
-	var host_part := s
+	var host_part := rest
 	var path_part := ""
-	var slash_idx := s.find("/")
+	var slash_idx := rest.find("/")
 	if slash_idx >= 0:
-		host_part = s.substr(0, slash_idx)
-		path_part = s.substr(slash_idx)
+		host_part = rest.substr(0, slash_idx)
+		path_part = rest.substr(slash_idx)
+
+	# Strip accidental trailing period from copy-pasted URLs (breaks TLS SAN verification)
+	while host_part.ends_with("."):
+		host_part = host_part.left(host_part.length() - 1)
+	if host_part.is_empty():
+		return ""
+
+	if not scheme.is_empty():
+		return scheme + host_part + path_part
 
 	var has_port := false
 	if host_part.begins_with("["):

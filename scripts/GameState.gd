@@ -17,7 +17,8 @@ var paddle_themes: Array[Dictionary] = [
 var selected_paddle_idx: int = 0
 
 # Persistent stats & online profile
-const DEFAULT_RELAY_URL := "ws://127.0.0.1:8080"
+const DEFAULT_RELAY_URL := "wss://szpgt-103-190-41-93.free.pinggy.net"
+const RELAY_DEFAULT_REV := 1
 
 var best_arcade_rally: int = 0
 var total_wins: int = 0
@@ -55,6 +56,7 @@ func save_stats() -> void:
 	cfg.set_value("prefs", "sound_enabled", sound_enabled)
 	cfg.set_value("online", "nickname", nickname)
 	cfg.set_value("online", "relay_server_url", relay_server_url)
+	cfg.set_value("online", "relay_default_rev", RELAY_DEFAULT_REV)
 	cfg.save(SAVE_PATH)
 
 func load_stats() -> void:
@@ -69,4 +71,7 @@ func load_stats() -> void:
 		var saved_nick := str(cfg.get_value("online", "nickname", "")).strip_edges()
 		if not saved_nick.is_empty():
 			nickname = saved_nick.substr(0, 14)
-		relay_server_url = str(cfg.get_value("online", "relay_server_url", relay_server_url))
+		var saved_url := NetProtocol.normalize_ws_url(str(cfg.get_value("online", "relay_server_url", "")))
+		var saved_rev := int(cfg.get_value("online", "relay_default_rev", 0))
+		if not saved_url.is_empty() and not (saved_rev < RELAY_DEFAULT_REV and saved_url == "ws://127.0.0.1:8080"):
+			relay_server_url = saved_url

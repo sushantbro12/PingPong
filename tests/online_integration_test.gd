@@ -81,6 +81,9 @@ func _run_tests() -> void:
 	if NetProtocol.normalize_ws_url("spinmaster.example.com") != "wss://spinmaster.example.com":
 		_fail("normalize_ws_url domain failed")
 		return
+	if NetProtocol.normalize_ws_url("wss://spinmaster.example.com.") != "wss://spinmaster.example.com":
+		_fail("normalize_ws_url trailing dot failed")
+		return
 
 	# 3. Verify OnlineLobby.tscn & GameArena.tscn in ONLINE_1V1 mode load cleanly
 	var lobby_scene := load("res://scenes/OnlineLobby.tscn") as PackedScene

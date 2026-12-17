@@ -59,9 +59,10 @@ func _refresh_server_toggle() -> void:
 func _save_inputs() -> void:
 	GameState.nickname = NetProtocol.sanitize_name(nickname_edit.text)
 	nickname_edit.text = GameState.nickname
-	var raw_url := relay_url_edit.text.strip_edges()
-	if not raw_url.is_empty():
-		GameState.relay_server_url = raw_url
+	var normalized := NetProtocol.normalize_ws_url(relay_url_edit.text)
+	if not normalized.is_empty():
+		GameState.relay_server_url = normalized
+		relay_url_edit.text = normalized
 	GameState.save_stats()
 	_refresh_server_toggle()
 

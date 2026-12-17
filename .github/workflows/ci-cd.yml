@@ -1,0 +1,176 @@
+name: CI/CD - Build Linux, Windows & macOS
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: "4.8"
+  GODOT_STATUS: "stable"
+
+jobs:
+  test:
+    name: Import & Headless Physics Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Cache Godot ${{ env.GODOT_VERSION }}-${{ env.GODOT_STATUS }} binary
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/godot-bin
+          key: godot-${{ env.GODOT_VERSION }}-${{ env.GODOT_STATUS }}-linux-bin-v1
+
+      - name: Install Godot ${{ env.GODOT_VERSION }}-${{ env.GODOT_STATUS }}
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/.local/godot-bin /tmp/godot_dl
+          curl -fsSL -o /tmp/godot_dl/godot.zip \
+            "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-${GODOT_STATUS}/Godot_v${GODOT_VERSION}-${GODOT_STATUS}_linux.x86_64.zip"
+          unzip -q /tmp/godot_dl/godot.zip -d /tmp/godot_dl/extracted
+          BIN_PATH=$(find /tmp/godot_dl/extracted -maxdepth 2 -type f -name "Godot_*" | head -n 1)
+          mv "$BIN_PATH" ~/.local/godot-bin/godot
+          chmod +x ~/.local/godot-bin/godot
+          rm -rf /tmp/godot_dl
+
+      - name: Add Godot to PATH
+        run: echo "$HOME/.local/godot-bin" >> "$GITHUB_PATH"
+
+      - name: Import project & run smoke tests
+        run: |
+          godot --version
+          godot --headless --import
+          timeout 45s godot --headless --script res://tests/smoke_test.gd
+
+  build:
+    name: Build (${{ matrix.target }})
+    needs: test
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux
+            preset: Linux
+            export_path: builds/linux/SpinMasterPingPong.x86_64
+            artifact_name: SpinMasterPingPong-linux-x86_64
+          - target: windows
+            preset: Windows Desktop
+            export_path: builds/windows/SpinMasterPingPong.exe
+            artifact_name: SpinMasterPingPong-windows-x86_64
+          - target: macos
+            preset: macOS
+            export_path: builds/macos/SpinMasterPingPong.zip
+            artifact_name: SpinMasterPingPong-macos-universal
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Cache Godot binary
+        id: cache-godot-bin
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/godot-bin
+          key: godot-${{ env.GODOT_VERSION }}-${{ env.GODOT_STATUS }}-linux-bin-v1
+
+      - name: Install Godot binary (if cache miss)
+        if: steps.cache-godot-bin.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/.local/godot-bin /tmp/godot_dl
+          curl -fsSL -o /tmp/godot_dl/godot.zip \
+            "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-${GODOT_STATUS}/Godot_v${GODOT_VERSION}-${GODOT_STATUS}_linux.x86_64.zip"
+          unzip -q /tmp/godot_dl/godot.zip -d /tmp/godot_dl/extracted
+          BIN_PATH=$(find /tmp/godot_dl/extracted -maxdepth 2 -type f -name "Godot_*" | head -n 1)
+          mv "$BIN_PATH" ~/.local/godot-bin/godot
+          chmod +x ~/.local/godot-bin/godot
+          rm -rf /tmp/godot_dl
+
+      - name: Cache Godot export templates
+        id: cache-templates
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-${{ env.GODOT_STATUS }}-templates-v1
+
+      - name: Install Godot export templates
+        if: steps.cache-templates.outputs.cache-hit != 'true'
+        run: |
+          TPL_DIR="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_STATUS}"
+          mkdir -p "$TPL_DIR" /tmp/godot_tpl
+          curl -fsSL -o /tmp/godot_tpl/templates.tpz \
+            "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-${GODOT_STATUS}/Godot_v${GODOT_VERSION}-${GODOT_STATUS}_export_templates.tpz"
+          unzip -q /tmp/godot_tpl/templates.tpz -d /tmp/godot_tpl/extracted
+          if [ -d /tmp/godot_tpl/extracted/templates ]; then
+            mv /tmp/godot_tpl/extracted/templates/* "$TPL_DIR/"
+          else
+            mv /tmp/godot_tpl/extracted/* "$TPL_DIR/"
+          fi
+          rm -rf /tmp/godot_tpl
+
+      - name: Add Godot to PATH
+        run: echo "$HOME/.local/godot-bin" >> "$GITHUB_PATH"
+
+      - name: Import & export ${{ matrix.preset }}
+        run: |
+          mkdir -p "builds/${{ matrix.target }}" dist
+          godot --headless --import
+          godot --headless --export-release "${{ matrix.preset }}" "${{ matrix.export_path }}"
+
+      - name: Package ${{ matrix.target }} artifact
+        run: |
+          if [ "${{ matrix.target }}" = "macos" ]; then
+            cp "${{ matrix.export_path }}" "dist/${{ matrix.artifact_name }}.zip"
+          elif [ "${{ matrix.target }}" = "linux" ]; then
+            chmod +x "${{ matrix.export_path }}"
+            (cd "builds/linux" && zip -r "../../dist/${{ matrix.artifact_name }}.zip" .)
+          else
+            (cd "builds/windows" && zip -r "../../dist/${{ matrix.artifact_name }}.zip" .)
+          fi
+          test -s "dist/${{ matrix.artifact_name }}.zip"
+          ls -lh "dist/${{ matrix.artifact_name }}.zip"
+
+      - name: Upload ${{ matrix.target }} build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: dist/${{ matrix.artifact_name }}.zip
+          retention-days: 30
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -lh dist/
+          TAG="build-${GITHUB_RUN_NUMBER}"
+          SHORT_SHA="${GITHUB_SHA:0:7}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.zip --clobber
+          else
+            gh release create "$TAG" dist/*.zip \
+              --title "SpinMaster Ping Pong (${TAG})" \
+              --notes "Automated CI/CD build for Linux, Windows, and macOS from commit \`${SHORT_SHA}\` on \`main\`." \
+              --latest
+          fi

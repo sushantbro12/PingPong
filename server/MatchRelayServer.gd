@@ -10,6 +10,8 @@ var listen_port: int = NetProtocol.DEFAULT_RELAY_PORT
 var bind_address: String = "*"
 
 var _tcp_server: TCPServer = TCPServer.new()
+var _udp_discovery: PacketPeerUDP = null
+var _discovery_enabled: bool = false
 var _running: bool = false
 var _next_client_id: int = 1
 
@@ -21,7 +23,7 @@ var _rooms: Dictionary = {}
 signal server_started(port: int)
 signal server_error(msg: String)
 
-func start_server(port: int = NetProtocol.DEFAULT_RELAY_PORT, address: String = "*") -> Error:
+func start_server(port: int = NetProtocol.DEFAULT_RELAY_PORT, address: String = "*", discovery_port: int = NetProtocol.LAN_DISCOVERY_PORT) -> Error:
 	stop_server()
 	listen_port = port
 	bind_address = address
@@ -29,12 +31,23 @@ func start_server(port: int = NetProtocol.DEFAULT_RELAY_PORT, address: String = 
 	if err != OK:
 		server_error.emit("Failed to listen on port %d (err=%d)" % [listen_port, err])
 		return err
+	if discovery_port > 0 and (bind_address == "*" or bind_address == "0.0.0.0"):
+		_udp_discovery = PacketPeerUDP.new()
+		if _udp_discovery.bind(discovery_port, "0.0.0.0") == OK:
+			_discovery_enabled = true
+		else:
+			_udp_discovery = null
+			_discovery_enabled = false
 	_running = true
 	server_started.emit(listen_port)
 	return OK
 
 func stop_server() -> void:
 	_running = false
+	_discovery_enabled = false
+	if _udp_discovery != null:
+		_udp_discovery.close()
+		_udp_discovery = null
 	for cid in _clients.keys():
 		var ws: WebSocketPeer = _clients[cid]["ws"]
 		if ws.get_ready_state() == WebSocketPeer.STATE_OPEN:
@@ -50,9 +63,33 @@ func _exit_tree() -> void:
 func _physics_process(delta: float) -> void:
 	if not _running:
 		return
+	_poll_discovery()
 	_accept_new_connections()
 	_poll_clients()
 	_tick_rooms(delta)
+
+func _poll_discovery() -> void:
+	if not _discovery_enabled or _udp_discovery == null:
+		return
+	var processed := 0
+	while _udp_discovery.get_available_packet_count() > 0 and processed < 16:
+		processed += 1
+		var raw := _udp_discovery.get_packet().get_string_from_utf8().strip_edges()
+		var peer_ip := _udp_discovery.get_packet_ip()
+		var peer_port := _udp_discovery.get_packet_port()
+		var is_probe := (raw == NetProtocol.LAN_DISCOVER_MAGIC)
+		if not is_probe:
+			var parsed := NetProtocol.decode(raw)
+			is_probe = (str(parsed.get("t", "")) == NetProtocol.LAN_DISCOVER_MAGIC)
+		if is_probe and not peer_ip.is_empty() and peer_port > 0:
+			var reply := NetProtocol.encode({
+				"t": NetProtocol.LAN_OFFER_MAGIC,
+				"v": NetProtocol.PROTO_VERSION,
+				"port": listen_port,
+				"rooms": _rooms.size()
+			})
+			_udp_discovery.set_dest_address(peer_ip, peer_port)
+			_udp_discovery.put_packet(reply.to_utf8_buffer())
 
 func _accept_new_connections() -> void:
 	while _tcp_server.is_connection_available():

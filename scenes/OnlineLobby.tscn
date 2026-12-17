@@ -251,7 +251,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.55, 0.72, 0.92, 1)
 theme_override_font_sizes/font_size = 12
-text = "Server: wss://szpgt-103-190-41-93.free.pinggy.net  (Change)"
+text = "Server: Wi-Fi Auto  (Change)"
 flat = true
 
 [node name="ServerUrlRow" type="HBoxContainer" parent="CenterCard/VBox"]
@@ -264,7 +264,7 @@ custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 13
-placeholder_text = "wss://your-relay.example.com"
+placeholder_text = "auto (Wi-Fi) or ws://192.168.x.x:8080"
 
 [node name="ServerResetBtn" type="Button" parent="CenterCard/VBox/ServerUrlRow"]
 custom_minimum_size = Vector2(72, 34)

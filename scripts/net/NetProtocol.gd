@@ -5,6 +5,10 @@ extends RefCounted
 
 const PROTO_VERSION := 1
 const DEFAULT_RELAY_PORT := 8080
+const LAN_DISCOVERY_PORT := 42880
+const LAN_DISCOVER_MAGIC := "SPINMASTER_DISCOVER_V1"
+const LAN_OFFER_MAGIC := "SPINMASTER_SERVER_V1"
+const AUTO_RELAY_TOKEN := "auto"
 const MAX_BALL_SPEED := 24.0
 const MAX_SPIN_X := 2.5
 const MAX_SPIN_Y := 1.5
@@ -90,10 +94,12 @@ static func sanitize_room_code(raw: String) -> String:
 	return out
 
 static func normalize_ws_url(raw: String, default_port: int = DEFAULT_RELAY_PORT) -> String:
-	## Normalize user-entered IP, host:port, domain, or ws:// / wss:// URL into a valid WebSocket URL.
+	## Normalize user-entered IP, host:port, domain, "auto", or ws:// / wss:// URL into a valid WebSocket URL.
 	var s := raw.strip_edges()
 	if s.is_empty():
 		return ""
+	if s.to_lower() == AUTO_RELAY_TOKEN:
+		return AUTO_RELAY_TOKEN
 	var scheme := ""
 	var rest := s
 	if s.begins_with("ws://"):
@@ -138,6 +144,47 @@ static func normalize_ws_url(raw: String, default_port: int = DEFAULT_RELAY_PORT
 	if looks_local:
 		return "ws://%s:%d%s" % [host_part, default_port, path_part]
 	return "wss://%s%s" % [host_part, path_part]
+
+static func is_private_lan_ipv4(ip: String) -> bool:
+	var parts := ip.split(".")
+	if parts.size() != 4:
+		return false
+	for p in parts:
+		if not p.is_valid_int():
+			return false
+	var a := int(parts[0])
+	var b := int(parts[1])
+	if a == 10 or (a == 192 and b == 168):
+		return true
+	if a == 172 and b >= 16 and b <= 31:
+		return true
+	return false
+
+static func get_local_lan_ips() -> PackedStringArray:
+	var out := PackedStringArray()
+	for addr in IP.get_local_addresses():
+		if is_private_lan_ipv4(addr) and addr not in out:
+			out.append(addr)
+	return out
+
+static func format_lan_urls(port: int) -> String:
+	var urls := PackedStringArray()
+	for ip in get_local_lan_ips():
+		urls.append("ws://%s:%d" % [ip, port])
+	return ", ".join(urls)
+
+static func get_lan_broadcast_targets() -> PackedStringArray:
+	var targets := PackedStringArray()
+	for addr in get_local_lan_ips():
+		var parts := addr.split(".")
+		var bcast := "%s.%s.%s.255" % [parts[0], parts[1], parts[2]]
+		if bcast not in targets:
+			targets.append(bcast)
+	if "255.255.255.255" not in targets:
+		targets.append("255.255.255.255")
+	if "127.0.0.1" not in targets:
+		targets.append("127.0.0.1")
+	return targets
 
 static func vec3_from_dict(d: Dictionary, px_k: String = "px", py_k: String = "py", pz_k: String = "pz") -> Vector3:
 	return Vector3(float(d.get(px_k, 0.0)), float(d.get(py_k, 0.0)), float(d.get(pz_k, 0.0)))

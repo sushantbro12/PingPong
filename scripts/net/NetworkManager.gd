@@ -38,7 +38,17 @@ var _reconnect_timer: float = 0.0
 var _awaiting_reconnect: bool = false
 var _cli_server_mode: bool = false
 
+var discovered_lan_url: String = ""
+var _lan_scan_udp: PacketPeerUDP = null
+var _lan_scan_timer: float = 0.0
+var _lan_retry_sent: bool = false
+var _lan_scan_port: int = NetProtocol.LAN_DISCOVERY_PORT
+var _lan_found_msec: int = 0
+var _pending_auto_connect: bool = false
+
 signal state_changed(new_state: ConnState)
+signal lan_server_found(ws_url: String)
+signal lan_scan_finished(ws_url: String)
 signal room_created(code: String)
 signal match_started(info: Dictionary)
 signal opponent_pose_received(local_pos: Vector3, local_vel: Vector2)
@@ -73,6 +83,9 @@ func _start_cli_dedicated_server(args: PackedStringArray) -> void:
 	var srv := MatchRelayServer.new()
 	srv.server_started.connect(func(p: int) -> void:
 		print("[SpinMaster Server] Listening for WebSocket connections on 0.0.0.0:%d" % p)
+		var lan_urls := NetProtocol.format_lan_urls(p)
+		if not lan_urls.is_empty():
+			print("[SpinMaster Server] LAN Wi-Fi URL(s): %s (UDP auto-discovery on port %d)" % [lan_urls, NetProtocol.LAN_DISCOVERY_PORT])
 	)
 	srv.server_error.connect(func(msg: String) -> void:
 		printerr("[SpinMaster Server] Error: " + msg)
@@ -90,6 +103,8 @@ func _exit_tree() -> void:
 func _process(delta: float) -> void:
 	if _cli_server_mode:
 		return
+
+	_poll_lan_scan(delta)
 
 	if _awaiting_reconnect:
 		_reconnect_timer -= delta
@@ -146,8 +161,91 @@ func _process(delta: float) -> void:
 
 		in_online_match = false
 		if not _manual_disconnect:
+			if server_url == discovered_lan_url:
+				discovered_lan_url = ""
+				_lan_found_msec = 0
 			var msg := reason if not reason.is_empty() else ("Disconnected (code %d)" % code if code >= 0 else "Could not connect to room server")
 			connection_closed.emit(msg)
+
+func start_lan_scan(timeout_sec: float = 0.9, discovery_port: int = NetProtocol.LAN_DISCOVERY_PORT) -> void:
+	stop_lan_scan()
+	_lan_scan_port = discovery_port
+	_lan_scan_timer = maxf(timeout_sec, 0.1)
+	_lan_retry_sent = false
+	_lan_scan_udp = PacketPeerUDP.new()
+	_lan_scan_udp.set_broadcast_enabled(true)
+	if _lan_scan_udp.bind(0, "0.0.0.0") != OK:
+		_lan_scan_udp = null
+		_lan_scan_timer = 0.0
+		_finish_lan_scan("")
+		return
+	_send_lan_probe()
+
+func stop_lan_scan() -> void:
+	if _lan_scan_udp != null:
+		_lan_scan_udp.close()
+		_lan_scan_udp = null
+	_lan_scan_timer = 0.0
+	_lan_retry_sent = false
+
+func _send_lan_probe() -> void:
+	if _lan_scan_udp == null:
+		return
+	var pkt := NetProtocol.LAN_DISCOVER_MAGIC.to_utf8_buffer()
+	for target in NetProtocol.get_lan_broadcast_targets():
+		_lan_scan_udp.set_dest_address(target, _lan_scan_port)
+		_lan_scan_udp.put_packet(pkt)
+
+func _poll_lan_scan(delta: float) -> void:
+	if _lan_scan_udp == null:
+		return
+	var found_best := ""
+	while _lan_scan_udp.get_available_packet_count() > 0:
+		var raw := _lan_scan_udp.get_packet().get_string_from_utf8()
+		var pkt_ip := _lan_scan_udp.get_packet_ip()
+		if pkt_ip.begins_with("::ffff:"):
+			pkt_ip = pkt_ip.substr(7)
+		var msg := NetProtocol.decode(raw)
+		if str(msg.get("t", "")) != NetProtocol.LAN_OFFER_MAGIC:
+			continue
+		if int(msg.get("v", 0)) != NetProtocol.PROTO_VERSION:
+			continue
+		var port := int(msg.get("port", NetProtocol.DEFAULT_RELAY_PORT))
+		if pkt_ip.is_empty() or port <= 0:
+			continue
+		var candidate := "ws://%s:%d" % [pkt_ip, port]
+		if found_best.is_empty() or (found_best.begins_with("ws://127.0.0.1:") and not pkt_ip.begins_with("127.")):
+			found_best = candidate
+
+	if not found_best.is_empty():
+		discovered_lan_url = found_best
+		_lan_found_msec = Time.get_ticks_msec()
+		lan_server_found.emit(found_best)
+		_finish_lan_scan(found_best)
+		return
+
+	_lan_scan_timer -= delta
+	if not _lan_retry_sent and _lan_scan_timer <= 0.6:
+		_lan_retry_sent = true
+		_send_lan_probe()
+	if _lan_scan_timer <= 0.0:
+		_finish_lan_scan("")
+
+func _finish_lan_scan(found_url: String) -> void:
+	stop_lan_scan()
+	lan_scan_finished.emit(found_url)
+	if not _pending_auto_connect:
+		return
+	_pending_auto_connect = false
+	if found_url.is_empty():
+		var act := _pending_action
+		_pending_action = ""
+		_pending_room_code = ""
+		if not act.is_empty():
+			error_received.emit("LAN_NOT_FOUND", "No SpinMaster server found on Wi-Fi. Start the server or click (Change) to enter IP.")
+		return
+	server_url = found_url
+	_open_socket(found_url)
 
 func create_room(raw_url: String) -> Error:
 	return _connect_and_act(raw_url, "create", "")
@@ -161,9 +259,18 @@ func _connect_and_act(raw_url: String, action: String, code: String) -> Error:
 		error_received.emit("INVALID_URL", "Room server address is empty")
 		return ERR_INVALID_PARAMETER
 	stop_all()
-	server_url = url
 	_pending_action = action
 	_pending_room_code = code
+	if url == NetProtocol.AUTO_RELAY_TOKEN:
+		if not discovered_lan_url.is_empty() and (Time.get_ticks_msec() - _lan_found_msec) <= 5000:
+			server_url = discovered_lan_url
+			return _open_socket(discovered_lan_url)
+		_pending_auto_connect = true
+		conn_state = ConnState.CONNECTING
+		state_changed.emit(conn_state)
+		start_lan_scan(0.9)
+		return OK
+	server_url = url
 	return _open_socket(url)
 
 func _open_socket(url: String) -> Error:
@@ -184,6 +291,8 @@ func _open_socket(url: String) -> Error:
 
 func stop_all() -> void:
 	_manual_disconnect = true
+	_pending_auto_connect = false
+	stop_lan_scan()
 	_awaiting_reconnect = false
 	_reconnect_attempts = 0
 	in_online_match = false

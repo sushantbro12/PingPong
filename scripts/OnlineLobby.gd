@@ -36,8 +36,13 @@ func _ready() -> void:
 	NetworkManager.match_started.connect(_on_match_started)
 	NetworkManager.error_received.connect(_on_net_error)
 	NetworkManager.connection_closed.connect(_on_connection_closed)
+	NetworkManager.lan_server_found.connect(_on_lan_server_found)
+	NetworkManager.lan_scan_finished.connect(_on_lan_scan_finished)
+	if GameState.relay_server_url == NetProtocol.AUTO_RELAY_TOKEN:
+		NetworkManager.start_lan_scan(0.9)
 
 func _exit_tree() -> void:
+	NetworkManager.stop_lan_scan()
 	if NetworkManager.room_created.is_connected(_on_room_created):
 		NetworkManager.room_created.disconnect(_on_room_created)
 	if NetworkManager.match_started.is_connected(_on_match_started):
@@ -46,6 +51,10 @@ func _exit_tree() -> void:
 		NetworkManager.error_received.disconnect(_on_net_error)
 	if NetworkManager.connection_closed.is_connected(_on_connection_closed):
 		NetworkManager.connection_closed.disconnect(_on_connection_closed)
+	if NetworkManager.lan_server_found.is_connected(_on_lan_server_found):
+		NetworkManager.lan_server_found.disconnect(_on_lan_server_found)
+	if NetworkManager.lan_scan_finished.is_connected(_on_lan_scan_finished):
+		NetworkManager.lan_scan_finished.disconnect(_on_lan_scan_finished)
 
 func _refresh_profile() -> void:
 	var theme := GameState.get_paddle_theme()
@@ -54,7 +63,13 @@ func _refresh_profile() -> void:
 	sound_btn.text = "SFX: ON" if GameState.sound_enabled else "SFX: OFF"
 
 func _refresh_server_toggle() -> void:
-	server_toggle_btn.text = "Server: %s  (Change)" % GameState.relay_server_url
+	if GameState.relay_server_url == NetProtocol.AUTO_RELAY_TOKEN:
+		if not NetworkManager.discovered_lan_url.is_empty():
+			server_toggle_btn.text = "Server: Wi-Fi Auto (%s)  (Change)" % NetworkManager.discovered_lan_url
+		else:
+			server_toggle_btn.text = "Server: Wi-Fi Auto (scanning...)  (Change)"
+	else:
+		server_toggle_btn.text = "Server: %s  (Change)" % GameState.relay_server_url
 
 func _save_inputs() -> void:
 	GameState.nickname = NetProtocol.sanitize_name(nickname_edit.text)
@@ -140,7 +155,19 @@ func _on_server_reset_btn_pressed() -> void:
 	AudioManager.play("ui_click")
 	relay_url_edit.text = GameState.DEFAULT_RELAY_URL
 	_save_inputs()
-	_set_status("Reset server address to default.", Color("#93c5fd"))
+	NetworkManager.discovered_lan_url = ""
+	NetworkManager.start_lan_scan(0.9)
+	_refresh_server_toggle()
+	_set_status("Reset server to Wi-Fi Auto discovery.", Color("#93c5fd"))
+
+func _on_lan_server_found(_ws_url: String) -> void:
+	_refresh_server_toggle()
+
+func _on_lan_scan_finished(ws_url: String) -> void:
+	if GameState.relay_server_url == NetProtocol.AUTO_RELAY_TOKEN and ws_url.is_empty() and NetworkManager.discovered_lan_url.is_empty():
+		server_toggle_btn.text = "Server: Wi-Fi Auto (no server yet)  (Change)"
+	else:
+		_refresh_server_toggle()
 
 func _on_room_created(code: String) -> void:
 	_created_code = code

@@ -84,6 +84,9 @@ func _run_tests() -> void:
 	if NetProtocol.normalize_ws_url("wss://spinmaster.example.com.") != "wss://spinmaster.example.com":
 		_fail("normalize_ws_url trailing dot failed")
 		return
+	if NetProtocol.normalize_ws_url("auto") != "auto":
+		_fail("normalize_ws_url auto failed")
+		return
 
 	# 3. Verify OnlineLobby.tscn & GameArena.tscn in ONLINE_1V1 mode load cleanly
 	var lobby_scene := load("res://scenes/OnlineLobby.tscn") as PackedScene
@@ -100,9 +103,28 @@ func _run_tests() -> void:
 	var relay := MatchRelayServer.new()
 	root.add_child(relay)
 	var relay_port := 18871
-	if relay.start_server(relay_port, "127.0.0.1") != OK:
+	var disc_port := 42891
+	if relay.start_server(relay_port, "*", disc_port) != OK:
 		_fail("Failed to start test relay server")
 		return
+
+	# 4a. Verify UDP LAN auto-discovery finds the server dynamically without hardcoded IPs
+	var net_disc := get_root().get_node_or_null("NetworkManager")
+	if net_disc == null:
+		_fail("Autoload NetworkManager missing for discovery test")
+		return
+	net_disc.discovered_lan_url = ""
+	net_disc.start_lan_scan(0.8, disc_port)
+	for _i in range(40):
+		relay._physics_process(1.0 / 60.0)
+		await process_frame
+		if not net_disc.discovered_lan_url.is_empty():
+			break
+	if not net_disc.discovered_lan_url.ends_with(":%d" % relay_port):
+		_fail("UDP LAN discovery failed to find test server, got: " + net_disc.discovered_lan_url)
+		return
+	net_disc.stop_all()
+	net_disc.discovered_lan_url = ""
 
 	var c0 := WebSocketPeer.new()
 	var c1 := WebSocketPeer.new()

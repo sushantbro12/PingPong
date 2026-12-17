@@ -22,6 +22,9 @@ func _boot() -> void:
 	_server = MatchRelayServer.new()
 	_server.server_started.connect(func(p: int) -> void:
 		print("[SpinMaster Server] Listening for WebSocket connections on 0.0.0.0:%d" % p)
+		var lan_urls := NetProtocol.format_lan_urls(p)
+		if not lan_urls.is_empty():
+			print("[SpinMaster Server] LAN Wi-Fi URL(s): %s (UDP auto-discovery on port %d)" % [lan_urls, NetProtocol.LAN_DISCOVERY_PORT])
 	)
 	_server.server_error.connect(func(msg: String) -> void:
 		printerr("[SpinMaster Server] Error: " + msg)

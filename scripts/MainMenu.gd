@@ -26,7 +26,7 @@ func _refresh_ui() -> void:
 		diff_title_lbl.text = "DIFFICULTY"
 		diff_btn.disabled = false
 		diff_btn.text = GameState.get_difficulty_name()
-		tips_lbl.text = "Mouse: Aim & Swipe to Spin/Curve  •  Left Click: Drive/Smash  •  Right Click: Chop/Drop"
+		tips_lbl.text = "Swipe Sideways: Curve • Up: Topspin • Down/Right-Click: Chop\nHigh Ball + Fast Up-Swipe (or Left-Click Swing): SMASH!"
 		play_btn.text = "PLAY NOW"
 	else:
 		mode_btn.text = "ARCADE MODE (10 LEVELS)"

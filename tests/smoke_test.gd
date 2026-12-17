@@ -201,6 +201,53 @@ func _run_tests() -> void:
 		tour_arena.queue_free()
 		await process_frame
 
+	# 5. Verify gesture gating: horizontal swipe curves in swipe direction without smashing; stationary click does not smash
+	gs.game_mode = gs.GameMode.CLASSIC
+	var g_arena := arena_scene.instantiate()
+	root.add_child(g_arena)
+	await process_frame
+	g_arena.phase = g_arena.Phase.PLAYING
+	g_arena.ball.reset_to(Vector3(0.0, 0.26, 0.0))
+	g_arena.ball.last_hitter = "ai"
+	g_arena.ball.vel = Vector3(0.0, -0.4, -4.0)
+	g_arena.ball.bounced_on_target_side = true
+	g_arena.ball.active = true
+	g_arena.swing_timer = 0.15
+	g_arena.renderer.player_paddle_pos = Vector3(0.0, 0.26, -0.05)
+	g_arena.renderer.player_paddle_vel = Vector2(0.1, 0.1)
+	g_arena._check_player_hit()
+	if g_arena.ball.is_smash:
+		_fail("Stationary click should drive, not smash")
+		return
+
+	g_arena.ball.reset_to(Vector3(0.0, 0.26, 0.0))
+	g_arena.ball.last_hitter = "ai"
+	g_arena.ball.vel = Vector3(0.0, -0.4, -4.0)
+	g_arena.ball.bounced_on_target_side = true
+	g_arena.ball.active = true
+	g_arena.swing_timer = 0.0
+	g_arena.renderer.player_paddle_pos = Vector3(0.0, 0.26, -0.05)
+	g_arena.renderer.player_paddle_vel = Vector2(4.2, 0.2)
+	g_arena._check_player_hit()
+	if g_arena.ball.is_smash or g_arena.ball.shot_type != "curve" or g_arena.ball.spin.x <= 1.5:
+		_fail("Horizontal swipe should curve right without smashing (type=%s spin=%s)" % [g_arena.ball.shot_type, str(g_arena.ball.spin)])
+		return
+
+	g_arena.ball.reset_to(Vector3(0.0, 0.26, 0.0))
+	g_arena.ball.last_hitter = "ai"
+	g_arena.ball.vel = Vector3(0.0, -0.4, -4.0)
+	g_arena.ball.bounced_on_target_side = true
+	g_arena.ball.active = true
+	g_arena.swing_timer = 0.0
+	g_arena.renderer.player_paddle_pos = Vector3(0.0, 0.26, -0.05)
+	g_arena.renderer.player_paddle_vel = Vector2(0.6, 3.6)
+	g_arena._check_player_hit()
+	if not g_arena.ball.is_smash:
+		_fail("High ball with fast upward swipe should trigger smash")
+		return
+	g_arena.queue_free()
+	await process_frame
+
 	gs.game_mode = prev_mode
 	gs.arcade_level = prev_lvl
 	gs.arcade_unlocked_level = prev_unlocked

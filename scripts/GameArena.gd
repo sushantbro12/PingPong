@@ -41,6 +41,7 @@ var _tour_won_stage: bool = false
 # Player paddle tracking
 var prev_paddle_xy: Vector2 = Vector2.ZERO
 var paddle_vel_smooth: Vector2 = Vector2.ZERO
+var _paddle_idle_frames: int = 0
 var _has_prev_paddle: bool = false
 var swing_timer: float = 0.0
 var chop_timer: float = 0.0
@@ -120,7 +121,7 @@ func _setup_serve() -> void:
 		if GameState.game_mode == GameState.GameMode.ARCADE_TOUR and total_points_played == 0:
 			prompt_lbl.text = "LVL %d: VS %s (%s) — CLICK TO SERVE" % [int(_tour_stage["level"]), _tour_stage["name"], _tour_stage["arena_name"]]
 		else:
-			prompt_lbl.text = "LEFT CLICK / SPACE: SERVE  •  RIGHT CLICK: CHOP SERVE"
+			prompt_lbl.text = "CLICK / SPACE: SERVE  •  SWIPE: SPIN  •  RIGHT CLICK: CHOP SERVE"
 		prompt_lbl.visible = true
 	else:
 		prompt_lbl.text = ("%s SERVING..." % _tour_stage["name"]) if GameState.game_mode == GameState.GameMode.ARCADE_TOUR else "OPPONENT SERVING..."
@@ -216,11 +217,19 @@ func _update_player_paddle(dt: float) -> void:
 		_has_prev_paddle = true
 		prev_paddle_xy = new_xy
 		paddle_vel_smooth = Vector2.ZERO
+		_paddle_idle_frames = 0
 	elif dt > 0.0001:
 		var inst_vel := (new_xy - prev_paddle_xy) / dt
 		if inst_vel.length() > 14.0:
 			inst_vel = inst_vel.normalized() * 14.0
-		paddle_vel_smooth = paddle_vel_smooth.lerp(inst_vel, clampf(dt * 18.0, 0.0, 1.0))
+		if inst_vel.length() < 0.25:
+			_paddle_idle_frames += 1
+			# Skip single-frame polling gaps, then decay rapidly when mouse actually stops
+			if _paddle_idle_frames >= 2:
+				paddle_vel_smooth = paddle_vel_smooth.lerp(Vector2.ZERO, clampf(dt * 32.0, 0.0, 1.0))
+		else:
+			_paddle_idle_frames = 0
+			paddle_vel_smooth = paddle_vel_smooth.lerp(inst_vel, clampf(dt * 28.0, 0.0, 1.0))
 	prev_paddle_xy = new_xy
 
 	renderer.player_paddle_pos = Vector3(target_x, target_y, -0.05)
@@ -249,14 +258,14 @@ func _perform_player_serve(force_chop: bool = false) -> void:
 	var pvel := renderer.player_paddle_vel
 	var start := Vector3(clampf(renderer.player_paddle_pos.x, -0.58, 0.58), 0.28, 0.02)
 	var spin_vec := Vector2.ZERO
-	if absf(pvel.x) > 0.35:
-		spin_vec.x = clampf(-pvel.x * 0.45, -2.8, 2.8)
+	if absf(pvel.x) > 0.85:
+		spin_vec.x = signf(pvel.x) * clampf((absf(pvel.x) - 0.85) * 0.72, 0.0, 2.8)
 
 	var own_bounce_z := 0.54
 	var far_z := 2.02
 	var t1 := 0.142
 	var s_type := "serve"
-	if force_chop or pvel.y < -0.95:
+	if force_chop or pvel.y < -1.15:
 		spin_vec.y = clampf(-1.35 + minf(pvel.y, 0.0) * 0.35, -2.2, -1.1)
 		own_bounce_z = 0.48
 		far_z = randf_range(1.66, 1.88)
@@ -264,7 +273,7 @@ func _perform_player_serve(force_chop: bool = false) -> void:
 		s_type = "backspin"
 		renderer.player_paddle_lunge = -0.65
 		renderer.add_popup(start, "CHOP SERVE!", Color("#c084fc"))
-	elif pvel.y > 0.95:
+	elif pvel.y > 1.25:
 		spin_vec.y = clampf(1.25 + pvel.y * 0.3, 1.1, 2.2)
 		own_bounce_z = 0.58
 		far_z = randf_range(2.18, 2.46)
@@ -272,12 +281,12 @@ func _perform_player_serve(force_chop: bool = false) -> void:
 		s_type = "topspin"
 		renderer.player_paddle_lunge = 0.9
 		renderer.add_popup(start, "TOPSPIN SERVE!", Color("#fbbf24"))
-	elif absf(spin_vec.x) >= 1.2:
+	elif absf(spin_vec.x) >= 1.1:
 		s_type = "curve"
 		renderer.add_popup(start, "CURVE SERVE!", Color("#38bdf8"))
 
 	var aim_x := clampf(
-		start.x * 0.32 + pvel.x * 0.13 + randf_range(-0.06, 0.06),
+		start.x * 0.25 + pvel.x * 0.14 + randf_range(-0.05, 0.05),
 		-0.56,
 		0.56
 	)
@@ -354,40 +363,51 @@ func _check_player_hit() -> void:
 		var swing_speed := pvel.length()
 		var active_swing := swing_timer > 0.0
 		var active_chop := chop_timer > 0.0 or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
-		var is_smash := (not active_chop) and ((swing_speed > 4.0 and ball.pos.y > 0.15) or (active_swing and ball.pos.y > 0.165))
-		var is_chop := active_chop or (not is_smash and pvel.y < -1.25)
+
+		# Smash requires a high ball (above net) AND deliberate mouse swing (fast upward whip, or click + directed stroke)
+		var high_ball := ball.pos.y >= 0.20
+		var whip_smash := high_ball and ((pvel.y >= 2.6 and swing_speed >= 3.6) or (pvel.y >= 1.2 and swing_speed >= 5.2))
+		var click_smash := active_swing and high_ball and swing_speed >= 2.0 and (pvel.y >= 0.35 or absf(pvel.x) < 3.0)
+		var is_smash := (not active_chop) and (whip_smash or click_smash)
+		var is_chop := active_chop or (not is_smash and pvel.y <= -1.45 and absf(pvel.x) < 3.0)
 
 		var spin_vec := Vector2.ZERO
-		if absf(pvel.x) > 0.30:
-			var side_mult := 0.48 if active_chop else 0.58
-			spin_vec.x = clampf(-pvel.x * side_mult * (1.14 if p_boost == "curve" else 1.0), -4.0, 4.0)
+		if absf(pvel.x) >= 1.10:
+			var side_excess := absf(pvel.x) - 1.00
+			var side_mult := 0.55 if active_chop else 0.85
+			spin_vec.x = signf(pvel.x) * clampf(side_excess * side_mult * (1.14 if p_boost == "curve" else 1.0), 0.0, 3.8)
 
 		if is_smash:
-			spin_vec.y = clampf(0.85 + maxf(pvel.y, 0.0) * 0.25, 0.8, 1.8)
+			spin_vec.y = clampf(0.90 + maxf(pvel.y, 0.0) * 0.22, 0.9, 1.8)
 		elif is_chop:
-			spin_vec.y = clampf((-1.25 + minf(pvel.y, 0.0) * 0.35) * (1.14 if p_boost == "control" else 1.0), -2.8, -1.1)
-		else:
-			spin_vec.y = clampf(pvel.y * 0.52 * (1.15 if (p_boost == "topspin" and pvel.y > 0.0) else 1.0), -2.4, 3.2)
+			spin_vec.y = clampf((-1.35 + minf(pvel.y, 0.0) * 0.35) * (1.14 if p_boost == "control" else 1.0), -2.8, -1.2)
+		elif pvel.y >= 1.15:
+			var top_raw := (pvel.y - 0.45) * 0.82 * (1.15 if p_boost == "topspin" else 1.0)
+			spin_vec.y = clampf(top_raw, 0.0, 3.1)
+		elif pvel.y <= -0.85:
+			spin_vec.y = clampf((pvel.y + 0.55) * 0.55, -2.2, 0.0)
 
 		# Incoming spin interactions: sidespin gently deflects aim unless countered; backspin pulls flat shots lower/shorter
 		var incoming_side_deflect := clampf(ball.spin.x * 0.032, -0.10, 0.10)
 		var incoming_backspin := maxf(-ball.spin.y, 0.0)
 
 		var aim_x := clampf(
-			renderer.player_paddle_pos.x * 0.22 + pvel.x * 0.17 + (ball.pos.x - renderer.player_paddle_pos.x) * 0.55 + incoming_side_deflect,
-			-0.68,
-			0.68
+			renderer.player_paddle_pos.x * 0.26 + pvel.x * 0.14 + (ball.pos.x - renderer.player_paddle_pos.x) * 0.55 + incoming_side_deflect,
+			-0.66,
+			0.66
 		)
 
-		var aim_z := 2.15
+		var aim_z := 2.12
 		var flight := 0.45
 		var min_clearance := 0.062
 		var shot_type := "normal"
-		var is_spin := absf(spin_vec.x) >= 1.25 or absf(spin_vec.y) >= 1.15
+		var is_curve := absf(spin_vec.x) >= 1.15
+		var is_topspin := spin_vec.y >= 0.85
+		var is_spin := is_curve or is_topspin or is_chop
 
 		if is_smash:
-			aim_z = clampf(2.18 + maxf(pvel.y, 0.0) * 0.06 + (0.14 if active_swing else 0.0), 2.02, 2.58)
-			flight = clampf(0.32 - (0.025 if active_swing else 0.0) - clampf((ball.pos.y - 0.20) * 0.08, 0.0, 0.03), 0.27, 0.35)
+			aim_z = clampf(2.18 + maxf(pvel.y, 0.0) * 0.05 + (0.12 if active_swing else 0.0), 2.02, 2.58)
+			flight = clampf(0.32 - (0.025 if active_swing else 0.0) - clampf((ball.pos.y - 0.21) * 0.08, 0.0, 0.03), 0.27, 0.35)
 			if p_boost == "smash":
 				flight = maxf(0.25, flight * 0.93)
 			min_clearance = 0.028
@@ -406,26 +426,26 @@ func _check_player_hit() -> void:
 			renderer.add_popup(ball.pos, label_txt, Color("#c084fc"))
 			renderer.add_sparks(ball.pos, Color("#c084fc"), 12, 210.0)
 			AudioManager.play("paddle_hit", 1.05, 1.15)
-		elif absf(spin_vec.x) >= 1.25:
-			aim_z = clampf(2.12 + pvel.y * 0.07 + (0.12 if active_swing else 0.0), 1.88, 2.54)
-			flight = clampf(0.46 - (0.035 if active_swing else 0.0) - clampf(absf(spin_vec.x) * 0.012, 0.0, 0.04), 0.38, 0.49)
+		elif is_curve:
+			aim_z = clampf(2.12 + pvel.y * 0.06 + (0.12 if active_swing else 0.0), 1.88, 2.54)
+			flight = clampf(0.46 - (0.035 if active_swing else 0.0) - clampf(absf(spin_vec.x) * 0.010, 0.0, 0.04), 0.39, 0.49)
 			min_clearance = 0.055
 			shot_type = "curve"
-			var curve_txt := "SUPER CURVE!" if absf(spin_vec.x) >= 2.1 else "CURVE!"
+			var curve_txt := "SUPER CURVE!" if absf(spin_vec.x) >= 2.2 else "CURVE!"
 			renderer.add_popup(ball.pos, curve_txt, Color("#38bdf8"))
 			renderer.add_sparks(ball.pos, Color("#38bdf8"), 14, 250.0)
 			AudioManager.play("paddle_hit", 1.08, 1.20)
-		elif spin_vec.y >= 1.15:
+		elif is_topspin:
 			aim_z = clampf(2.24 + spin_vec.y * 0.08 + (0.12 if active_swing else 0.0), 2.02, 2.58)
-			flight = clampf(0.43 - spin_vec.y * 0.025 - (0.03 if active_swing else 0.0), 0.34, 0.45)
+			flight = clampf(0.42 - spin_vec.y * 0.025 - (0.03 if active_swing else 0.0), 0.34, 0.44)
 			min_clearance = 0.046
 			shot_type = "topspin"
 			renderer.add_popup(ball.pos, "TOPSPIN!", Color("#fbbf24"))
 			renderer.add_sparks(ball.pos, Color("#fbbf24"), 12, 240.0)
 			AudioManager.play("paddle_hit", 1.02, 1.12)
 		else:
-			aim_z = clampf(2.08 + pvel.y * 0.07 + (0.16 if active_swing else 0.0), 1.84, 2.50)
-			flight = clampf(0.46 - (0.04 if active_swing else 0.0) - clampf(swing_speed * 0.012, 0.0, 0.05), 0.38, 0.49)
+			aim_z = clampf(2.08 + pvel.y * 0.06 + (0.18 if active_swing else 0.0), 1.84, 2.50)
+			flight = clampf(0.46 - (0.06 if active_swing else 0.0) - clampf(swing_speed * 0.010, 0.0, 0.04), 0.37, 0.49)
 			if active_swing:
 				renderer.add_popup(ball.pos, "DRIVE!", Color("#e2e8f0"))
 			renderer.add_sparks(ball.pos, Color("#f8fafc"), 8, 190.0)

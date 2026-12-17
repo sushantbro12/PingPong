@@ -21,10 +21,10 @@ ArcadeLevels.gd::GDScript::8522424654424982201::1797517025::0::1::::ArcadeLevels
 ArenaRenderer.gd::GDScript::299726958000669186::1797517296::0::1::::ArenaRenderer<>Node2D<><>0<>0<><>::
 AudioManager.gd::GDScript::9066052662487053754::1797490779::0::1::::<>Node<><>0<>0<><>::
 BallPhysics.gd::GDScript::4769639761677975054::1797515821::0::1::::BallPhysics<>RefCounted<><>0<>0<><>::
-GameArena.gd::GDScript::8449417315680482215::1797517296::0::1::::<>Node2D<><>0<>0<><>::
+GameArena.gd::GDScript::8449417315680482215::1797517895::0::1::::<>Node2D<><>0<>0<><>::
 GameState.gd::GDScript::551872708801880040::1797517296::0::1::::<>Node<><>0<>0<><>::
-MainMenu.gd::GDScript::8177960264619088519::1797517296::0::1::::<>Control<><>0<>0<><>::
+MainMenu.gd::GDScript::8177960264619088519::1797517860::0::1::::<>Control<><>0<>0<><>::
 MenuBackdrop.gd::GDScript::1411810766551786671::1797490902::0::1::::<>Node2D<><>0<>0<><>::
 TableProjection.gd::GDScript::7732485235541885685::1797491122::0::1::::TableProjection<>RefCounted<><>0<>0<><>::
 ::res://tests/::1797515173
-smoke_test.gd::GDScript::6885562571022401944::1797517193::0::1::::<>SceneTree<><>0<>0<><>::
+smoke_test.gd::GDScript::6885562571022401944::1797517895::0::1::::<>SceneTree<><>0<>0<><>::
